@@ -82,3 +82,26 @@ const (
 	// NaryvSplash - урон соседним постройкам.
 	NaryvSplash = 15
 )
+
+// Enemy - мутант в мире.
+type Enemy struct {
+	ID   int
+	Type EnemyType
+	Gate GateID
+	Post Post
+
+	X, Y   float64 // позиция в клетках
+	CX, CY int     // текущая клетка
+	TX, TY int     // целевая клетка
+
+	HP, Max float64
+	Hit     float64 // 0..0.15 - таймер вспышки
+	Dir     float64 // радианы для отрисовки
+
+	HowlT float64 // ревун: секунд до следующего воя
+
+	BreachGate *GateID // туша, ломящая баррикаду
+	Target     *int    // индекс клетки цели (ретранслятор, дизель)
+	AtCore     bool
+	Dead       bool
+}

@@ -21,17 +21,17 @@ type gameSnapshotJSON struct {
 	Energy              int                           `json:"energy"`
 	MateEnergy          int                           `json:"mateEnergy"`
 	FuelStock           int                           `json:"fuelStock"`
-	Tank                float64                       `json:"tank"`
-	MateTank            float64                       `json:"mateTank"`
+	FuelTank            float64                       `json:"fuelTank"`
+	MateFuelTank        float64                       `json:"mateFuelTank"`
 	CoreHP              float64                       `json:"coreHp"`
 	Card                *cardViewJSON                 `json:"card"`
 	Shaft               *shaftViewJSON                `json:"shaft"`
 	OpenGate            *game.GateID                  `json:"openGate"`
-	Noise               bool                          `json:"noise"`
-	Jam                 bool                          `json:"jam"`
+	EtherNoise          bool                          `json:"etherNoise"`
+	ChannelJammed       bool                          `json:"channelJammed"`
 	CoreJammed          bool                          `json:"coreJammed"`
-	Ready               []game.Post                   `json:"ready"`
-	Vision              string                        `json:"vision"`
+	Briefed             []game.Post                   `json:"briefed"`
+	Visibility          string                        `json:"visibility"`
 	Buildings           []buildingViewJSON            `json:"buildings"`
 	Enemies             []enemyViewJSON               `json:"enemies"`
 	Barricades          []barricadeViewJSON           `json:"barricades"`
@@ -123,9 +123,9 @@ type cardViewJSON struct {
 }
 
 type energyRequestJSON struct {
-	ID       int               `json:"id"`
-	Building game.BuildingType `json:"building"`
-	Cost     int               `json:"cost"`
+	ID   int               `json:"id"`
+	Type game.BuildingType `json:"type"`
+	Cost int               `json:"cost"`
 }
 
 type reportRowJSON struct {
@@ -251,17 +251,17 @@ func snapshotJSON(snapshot game.Snapshot) gameSnapshotJSON {
 		Energy:              snapshot.Energy,
 		MateEnergy:          snapshot.MateEnergy,
 		FuelStock:           snapshot.FuelStock,
-		Tank:                snapshot.Tank,
-		MateTank:            snapshot.MateTank,
+		FuelTank:            snapshot.FuelTank,
+		MateFuelTank:        snapshot.MateFuelTank,
 		CoreHP:              snapshot.CoreHP,
 		Card:                (*cardViewJSON)(snapshot.Card),
 		Shaft:               (*shaftViewJSON)(snapshot.Shaft),
 		OpenGate:            snapshot.OpenGate,
-		Noise:               snapshot.Noise,
-		Jam:                 snapshot.Jam,
+		EtherNoise:          snapshot.EtherNoise,
+		ChannelJammed:       snapshot.ChannelJammed,
 		CoreJammed:          snapshot.CoreJammed,
-		Ready:               append([]game.Post{}, snapshot.Ready...),
-		Vision:              snapshot.Vision,
+		Briefed:             append([]game.Post{}, snapshot.Briefed...),
+		Visibility:          snapshot.Visibility,
 		Buildings:           mapSlice(snapshot.Buildings, func(value game.BuildingView) buildingViewJSON { return buildingViewJSON(value) }),
 		Enemies:             mapSlice(snapshot.Enemies, func(value game.EnemyView) enemyViewJSON { return enemyViewJSON(value) }),
 		Barricades:          mapSlice(snapshot.Barricades, func(value game.BarricadeView) barricadeViewJSON { return barricadeViewJSON(value) }),
@@ -269,9 +269,14 @@ func snapshotJSON(snapshot game.Snapshot) gameSnapshotJSON {
 		Drones:              mapSlice(snapshot.Drones, func(value game.DroneView) droneViewJSON { return droneViewJSON(value) }),
 		Pings:               mapSlice(snapshot.Pings, func(value game.PingView) pingViewJSON { return pingViewJSON(value) }),
 		SquarePings:         mapSlice(snapshot.SquarePings, func(value game.SquarePingView) squarePingViewJSON { return squarePingViewJSON(value) }),
-		EnergyRequests:      mapSlice(snapshot.EnergyRequests, func(value game.EnergyRequest) energyRequestJSON { return energyRequestJSON(value) }),
+		EnergyRequests:      mapSlice(snapshot.EnergyRequests, encodeEnergyRequest),
 		ScoutedToday:        snapshot.ScoutedToday,
 	}
+}
+
+// encodeEnergyRequest передаёт поля интерфейса после того, как снимок отфильтровал запросы по адресату.
+func encodeEnergyRequest(request game.EnergyRequest) energyRequestJSON {
+	return energyRequestJSON{ID: request.ID, Type: request.Type, Cost: request.Cost}
 }
 
 // mapSlice preserves the contract's empty arrays even when the domain slice is nil.
@@ -285,6 +290,12 @@ func mapSlice[T, U any](values []T, convert func(T) U) []U {
 
 func eventJSON(event game.Event) (any, error) {
 	switch value := event.(type) {
+	case game.BuildPlacedEvent:
+		// Карта обновляется снимком, а событие запускает звук стройки.
+		return soundEventJSON{Kind: "sound", Name: "build", X: &value.Building.X}, nil
+	case game.BuildingLostEvent:
+		center := value.Building.Center()
+		return fxEventJSON{Kind: "fx", FX: "boom", X: center.X, Y: center.Y}, nil
 	case game.RadioEvent:
 		return radioEventJSON{Kind: "radio", From: value.From, Text: value.Text, Level: value.Level, Garbled: value.Garbled}, nil
 	case game.VoiceEvent:

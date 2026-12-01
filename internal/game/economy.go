@@ -11,10 +11,10 @@ var StartEnergy = map[Post]int{
 // Стоимость действий и награды в единицах энергии.
 const (
 	// MainShare - доля волны, идущая через ворота основного удара.
-	MainShare = 0.55
-	ScoutCost = 10
-	BarrCost  = 20
-	BarrHP    = 150
+	MainShare     = 0.55
+	ScoutCost     = 10
+	BarricadeCost = 20
+	BarricadeHP   = 150
 	// HelpCost - напарник-бот не тратит последние 20 ⚡: держит их на просьбы о помощи.
 	HelpCost = 20
 	// DawnGain - на рассвете ядро отдаёт каждому посту.
@@ -38,7 +38,7 @@ const (
 // DieselPos - дизели стоят у ядра с начала смены, по одному на пост.
 //
 //nolint:gochecknoglobals // таблица правил смены
-var DieselPos = map[Post]Vec2{
+var DieselPos = map[Post]Cell{
 	PostWest: {12, 9},
 	PostEast: {17, 10},
 }

@@ -110,3 +110,17 @@ type ReportEvent struct {
 }
 
 func (ReportEvent) isEvent() {}
+
+// BuildPlacedEvent хранит состояние постройки в момент её размещения.
+type BuildPlacedEvent struct {
+	Building Building
+}
+
+func (BuildPlacedEvent) isEvent() {}
+
+// BuildingLostEvent хранит состояние постройки в момент её уничтожения.
+type BuildingLostEvent struct {
+	Building Building
+}
+
+func (BuildingLostEvent) isEvent() {}

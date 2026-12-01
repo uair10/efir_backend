@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"time"
 )
 
 // Размеры карты и зоны влияния в клетках.
@@ -20,12 +21,12 @@ const (
 	InitialCoreHP = 100
 	// CoreVision - собственный радар ядра; ревун рядом его слепит.
 	CoreVision = 4.5
-	// JamR - ревун слепит радары и ретрансляторы в этом радиусе.
-	JamR = 4.5
+	// JamRadius - ревун слепит радары и ретрансляторы в этом радиусе.
+	JamRadius = 4.5
 	// FonAfter - фон держится в эфире после гибели последнего ревуна,
 	// с времени симуляции (≈ час игровой ночи). Рацию и канал данных в это
 	// время держит только работающий ретранслятор.
-	FonAfter = 20
+	FonAfter = 20 * time.Second
 	// RevunHoverRelay - ревун встаёт на таком расстоянии от ретранслятора:
 	// тот попадает в радиус глушения.
 	RevunHoverRelay = 3
@@ -141,8 +142,8 @@ func IsCore(x, y int) bool {
 
 // IsDieselCell - клетка, где стоит (или будет стоять после ремонта) дизель.
 func IsDieselCell(x, y int) bool {
-	return (DieselPos[PostWest].X == float64(x) && DieselPos[PostWest].Y == float64(y)) ||
-		(DieselPos[PostEast].X == float64(x) && DieselPos[PostEast].Y == float64(y))
+	cell := Cell{X: x, Y: y}
+	return cell == DieselPos[PostWest] || cell == DieselPos[PostEast]
 }
 
 // OtherPost - противоположный пост.
@@ -286,4 +287,24 @@ func GateApproach(g GateID, dist float64) Vec2 {
 	dy := p.Y - CoreY
 	d := math.Hypot(dx, dy)
 	return Vec2{CoreX + (dx/d)*dist, CoreY + (dy/d)*dist}
+}
+
+// pingsLife - сколько живет метка на карте.
+const pingsLife = 6 * time.Second
+
+// Ping - метка на карте.
+type Ping struct {
+	X, Y  float64
+	From  Post
+	Until time.Duration
+}
+
+// squarePingLife - сколько живёт подсветка квадрата.
+const squarePingLife = 8 * time.Second
+
+// SquarePing - подсветка квадрата на карте.
+type SquarePing struct {
+	Square string
+	From   Post
+	Until  time.Duration
 }

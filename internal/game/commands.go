@@ -31,9 +31,9 @@ func (CompleteBriefing) isCommand() {}
 
 // Build - построить здание.
 type Build struct {
-	Building BuildingType
-	X        int
-	Y        int
+	BuildingType BuildingType
+	X            int
+	Y            int
 }
 
 func (Build) isCommand() {}
