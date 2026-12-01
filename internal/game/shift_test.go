@@ -27,7 +27,7 @@ func TestShift_CoopBriefingAndEarlyNight(t *testing.T) {
 	assert.Empty(t, applyShiftCommand(t, s, PostWest, CompleteBriefing{}))
 	view := s.Snapshot(PostEast)
 	assert.Equal(t, PhaseBriefing, view.Phase)
-	assert.Equal(t, []Post{PostWest}, view.Ready)
+	assert.Equal(t, []Post{PostWest}, view.Briefed)
 
 	assert.Empty(t, s.Tick(time.Hour))
 	assert.Equal(t, view, s.Snapshot(PostEast))

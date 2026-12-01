@@ -6,22 +6,6 @@ import (
 	"time"
 )
 
-// Snapshot возвращает снимок начавшейся смены для данного поста.
-func (shift *Shift) Snapshot(viewer Post) Snapshot {
-	view := BriefingSnapshot(viewer, shift.mode, shift.paused)
-	view.Phase = shift.phase
-	view.Night = shift.nightsPassed
-	view.NightSecondsElapsed = shift.nightElapsed.Seconds()
-	view.DaySecondsRemaining = shift.dayRemaining.Seconds()
-	view.Energy = shift.energy[viewer]
-	view.MateEnergy = shift.energy[OtherPost(viewer)]
-	view.Ready = slices.Clone(shift.briefed)
-	if shift.phase == PhaseDay {
-		view.EarlyBonus = shift.earlyBonus()
-	}
-	return view
-}
-
 // completeBriefing отмечает инструктаж на посту и открывает день после подтверждения всеми игроками.
 func (shift *Shift) completeBriefing(from Post) ShiftUpdate {
 	if shift.phase != PhaseBriefing || shift.paused {
@@ -121,6 +105,10 @@ func (shift *Shift) startNight(automatic bool) ShiftUpdate {
 // finishNight начисляет энергию обоим постам до формирования сводки.
 // Седьмая ночь сразу завершает смену и выдаёт только финальную сводку.
 func (shift *Shift) finishNight() ShiftUpdate {
+	// Зафиксировать живых ревунов перед уходом мутантов, чтобы Фон начался на рассвете.
+	shift.updateFon(shift.liveRevuns())
+	shift.enemies = nil
+	shift.updateFon(nil)
 	for post := range shift.energy {
 		shift.energy[post] += DawnGain
 	}

@@ -7,7 +7,9 @@ import (
 	"time"
 )
 
-const lobbyCountdown = 3 * time.Second
+const (
+	lobbyCountdown = 3 * time.Second
+)
 
 // Ошибки, связанные со сменой.
 var (
@@ -19,7 +21,15 @@ var (
 	ErrWrongPhase         = errors.New("command not allowed in this phase")
 	ErrInvalidPlayer      = errors.New("post has no human player")
 	ErrUnsupportedCommand = errors.New("command is not implemented")
+	ErrNotBuildable       = errors.New("building type can't be built manually")
 )
+
+// UnknownBuildingError сообщает о неизвестном типе постройки.
+type UnknownBuildingError struct{ Type BuildingType }
+
+func (e UnknownBuildingError) Error() string {
+	return fmt.Sprintf("unknown building type: %q", e.Type)
+}
 
 // Participant - состояние игрока на посту. Shift возвращает его копию.
 type Participant struct {
@@ -46,27 +56,55 @@ type Shift struct {
 	mode         Mode
 	participants map[Post]Participant
 
-	phase        Phase
-	countdown    time.Duration
-	briefed      []Post
-	dayRemaining time.Duration
-	nightElapsed time.Duration
-	paused       bool
-	energy       map[Post]int
-	nightsPassed int
+	phase               Phase                 // Текущий этап смены
+	countdown           time.Duration         // Остаток отсчета перед началом смены
+	briefed             []Post                // Посты, подтвердившие инструктаж
+	dayRemaining        time.Duration         // Остаток текущего дня
+	nightElapsed        time.Duration         // Сколько длится текущая ночь
+	paused              bool                  // Игровое время стоит: пауза одиночной смены или пропавший напарник
+	energy              map[Post]int          // Запас энергии каждого поста
+	nightsPassed        int                   // Номер текущей ночи; 1 после инструктажа, растёт после каждой сводки.
+	buildings           map[int]*Building     // Постройки по индексу клетки
+	barricades          map[GateID]*Barricade // Баррикады по ворота; одна баррикада на игрока
+	enemies             []*Enemy              // Живые и мертвые мутанты текущей ночи
+	visibility          map[Post][]uint8      // Обзор каждого поста по клеткам
+	pathToCore          []float32             // Кэш поля путей к ядру; nil - пересчитать при следующем обращении
+	pathToTargets       map[int][]float32     // Кэш полей путей к отдельным постройкам
+	shaft               *Shaft                // Шахта лаборатории, пока стоит
+	channelJammed       bool                  // Канал данных потерян: не проходят энергия, метки и просьбы
+	coreJammed          bool                  // Радар ядра ослеплен ревуном рядом с ядром
+	etherNoise          bool                  // В эфире вой ревуна или Фон: голос искажается, канал данных глушится
+	hadRevun            bool                  // В эфире был ревун в прошлом такте; ловим момент, когда вой стих
+	radioSilence        bool                  // "Тишина в эфире": канал данных выключен на ночь намеренно
+	fonUntil            time.Duration         // До какого момента держится Фон после гибели последнего ревуна
+	fonShield           int                   // Заряды установки лаборатории: гасят Фон сразу за ревуном
+	gameTime            time.Duration         // Время, прошедшее с начала игры
+	fuelStock           int                   // Количество топлива на складе
+	fuelTank            map[Post]int          // Топливо в баке дизеля каждого поста, в канистрах
+	queuedRadioMessages []QueuedRadioMessage  // Реплики эфира, ждущие своего времени
+	stats               NightStats            // Накопительная сводка текущей ночи для отчета на рассвете
+	pings               []Ping                // Метки на карте
+	energyRequests      []EnergyRequest       // Запросы на получение энергии от одного поста к другому
+	squarePings         []SquarePing          // Подсветки квадратов на карте
 }
 
 // NewShift занимает западный пост хостом, а в одиночной смене восточный пост ботом.
 func NewShift(mode Mode) *Shift {
-	s := &Shift{
+	shift := &Shift{
 		mode:         mode,
 		phase:        PhaseLobby,
 		participants: map[Post]Participant{PostWest: {Callsign: CallsignFirst}},
+		visibility: map[Post][]uint8{
+			PostWest: make([]uint8, Cols*Rows),
+			PostEast: make([]uint8, Cols*Rows),
+		},
+		fuelStock: FuelStock,
+		stats:     newNightStats(),
 	}
 	if mode == ModeSolo {
-		s.participants[PostEast] = Participant{Callsign: CallsignSecond, Bot: true, Ready: true, Connected: true}
+		shift.participants[PostEast] = Participant{Callsign: CallsignSecond, Bot: true, Ready: true, Connected: true}
 	}
-	return s
+	return shift
 }
 
 // Mode возвращает режим смены.
@@ -137,6 +175,79 @@ func (shift *Shift) ReconnectExpired(post Post) ShiftUpdate {
 
 // Apply проверяет команду от человека на посту и применяет правила текущей фазы.
 func (shift *Shift) Apply(from Post, cmd Command) (ShiftUpdate, error) {
+	update, err := shift.handleCommand(from, cmd)
+	if err != nil {
+		return update, err
+	}
+	shift.appendRadio(&update)
+	return update, nil
+}
+
+// Tick продвигает таймер текущей фазы. Переход открывает следующую фазу
+// с её собственным таймером. Во время паузы игровое время стоит.
+func (shift *Shift) Tick(dt time.Duration) ShiftUpdate {
+	if dt <= 0 || shift.paused {
+		return ShiftUpdate{}
+	}
+	if shift.phase == PhaseNight {
+		dt = min(dt, NightSeconds*time.Second-shift.nightElapsed)
+	}
+	shift.gameTime += dt
+	var update ShiftUpdate
+	switch shift.phase {
+	case PhaseStarting:
+		before := shift.CountdownSeconds()
+		shift.countdown = max(0, shift.countdown-dt)
+		if shift.countdown == 0 {
+			shift.beginBriefing()
+			update.LobbyChanged = true
+			update.SnapshotChanged = true
+		} else {
+			update.LobbyChanged = shift.CountdownSeconds() != before
+		}
+		return update
+	case PhaseDay:
+		shift.dayRemaining = max(0, shift.dayRemaining-dt)
+		if shift.dayRemaining == 0 {
+			update = shift.startNight(true)
+		} else {
+			update.SnapshotChanged = true
+		}
+	case PhaseNight:
+		shift.nightElapsed += dt
+		if shift.nightElapsed == NightSeconds*time.Second {
+			update = shift.finishNight()
+		} else {
+			update.SnapshotChanged = true
+		}
+	case PhaseReport:
+		update.SnapshotChanged = shift.fonUntil > shift.gameTime-dt && shift.fonUntil <= shift.gameTime
+	default:
+		return ShiftUpdate{}
+	}
+	shift.recomputeVision()
+
+	shift.appendRadio(&update)
+	shift.expireMapMarkers(&update)
+
+	return update
+}
+
+// CountdownSeconds округляет оставшееся время до старта вверх до целой секунды.
+func (shift *Shift) CountdownSeconds() int {
+	return int((shift.countdown + time.Second - 1) / time.Second)
+}
+
+// expireMapMarkers удаляет просроченные метки и запрашивает рассылку при изменении карты.
+func (shift *Shift) expireMapMarkers(update *ShiftUpdate) {
+	count := len(shift.pings) + len(shift.squarePings)
+	shift.pings = slices.DeleteFunc(shift.pings, func(p Ping) bool { return p.Until <= shift.gameTime })
+	shift.squarePings = slices.DeleteFunc(shift.squarePings, func(p SquarePing) bool { return p.Until <= shift.gameTime })
+	update.SnapshotChanged = update.SnapshotChanged || count != len(shift.pings)+len(shift.squarePings)
+}
+
+// handleCommand применяет команду по типу.
+func (shift *Shift) handleCommand(from Post, cmd Command) (ShiftUpdate, error) {
 	if shift.phase == PhaseEnd {
 		return ShiftUpdate{}, nil
 	}
@@ -147,6 +258,11 @@ func (shift *Shift) Apply(from Post, cmd Command) (ShiftUpdate, error) {
 	if !ok {
 		return ShiftUpdate{}, ErrInvalidPlayer
 	}
+	return shift.dispatchCommand(from, p, cmd)
+}
+
+// dispatchCommand направляет команду уже проверенного участника к правилам смены.
+func (shift *Shift) dispatchCommand(from Post, p Participant, cmd Command) (ShiftUpdate, error) {
 	switch cmd := cmd.(type) {
 	case SetCallsign:
 		return shift.setCallsign(from, p, cmd.Callsign)
@@ -160,51 +276,22 @@ func (shift *Shift) Apply(from Post, cmd Command) (ShiftUpdate, error) {
 		return shift.startNextDay(from), nil
 	case SetPaused:
 		return shift.setPaused(cmd.Paused), nil
-	case Build, Demolish, PlaceBarricade, RemoveBarricade, ScoutGate, PlaceMapMarker,
-		RequestSupport, FulfillEnergyRequest, RefuelDiesel, VoteOnRequest, Voice:
+	case Build:
+		return shift.placeBuilding(from, cmd.BuildingType, cmd.X, cmd.Y), nil
+	case Demolish:
+		return shift.demolishBuilding(from, cmd.X, cmd.Y), nil
+	case RemoveBarricade:
+		return shift.removeBarricade(from, cmd.Gate), nil
+	case PlaceMapMarker:
+		return shift.placeMapMarker(from, cmd.X, cmd.Y), nil
+	case RequestSupport:
+		return shift.requestSupport(from, cmd.Square), nil
+	case FulfillEnergyRequest:
+		return shift.fulfillEnergyRequest(from, cmd.RequestID), nil
+	case PlaceBarricade, ScoutGate, RefuelDiesel, VoteOnRequest, Voice:
 		return ShiftUpdate{}, ErrUnsupportedCommand
 	}
 	return ShiftUpdate{}, ErrUnsupportedCommand
-}
-
-// Tick продвигает таймер текущей фазы. Переход открывает следующую фазу
-// с её собственным таймером. Во время паузы игровое время стоит.
-func (shift *Shift) Tick(dt time.Duration) ShiftUpdate {
-	if dt <= 0 || shift.paused {
-		return ShiftUpdate{}
-	}
-	switch shift.phase {
-	case PhaseStarting:
-		before := shift.CountdownSeconds()
-		shift.countdown = max(0, shift.countdown-dt)
-		if shift.countdown == 0 {
-			shift.beginBriefing()
-			return ShiftUpdate{LobbyChanged: true, SnapshotChanged: true}
-		}
-		return ShiftUpdate{LobbyChanged: shift.CountdownSeconds() != before}
-	case PhaseDay:
-		shift.dayRemaining = max(0, shift.dayRemaining-dt)
-		if shift.dayRemaining == 0 {
-			return shift.startNight(true)
-		}
-		return ShiftUpdate{SnapshotChanged: true}
-	case PhaseNight:
-		const nightDuration = NightSeconds * time.Second
-		// Сравниваем с остатком до сложения, чтобы такт любой длины
-		// заканчивал ночь ровно в 05:00.
-		shift.nightElapsed += min(dt, nightDuration-shift.nightElapsed)
-		if shift.nightElapsed == nightDuration {
-			return shift.finishNight()
-		}
-		return ShiftUpdate{SnapshotChanged: true}
-	default:
-		return ShiftUpdate{}
-	}
-}
-
-// CountdownSeconds округляет оставшееся время до старта вверх до целой секунды.
-func (shift *Shift) CountdownSeconds() int {
-	return int((shift.countdown + time.Second - 1) / time.Second)
 }
 
 // setCallsign разрешает выбрать свободный позывной до подтверждения готовности и запуска смены.
@@ -267,4 +354,106 @@ func (shift *Shift) beginBriefing() {
 	shift.nightsPassed = 1
 	shift.dayRemaining = FirstDaySeconds * time.Second
 	shift.energy = map[Post]int{PostWest: StartEnergy[PostWest], PostEast: StartEnergy[PostEast]}
+	shift.initBuildings()
+	shift.recomputeVision()
+}
+
+// flashReply - приватная подсказка только отправителю команды.
+func flashReply(text string) ShiftUpdate {
+	return ShiftUpdate{Reply: []Event{FlashEvent{Text: text}}}
+}
+
+// requireDataChannel проверяет, что канал данных доступен. Если канал
+// заглушён или выключен на замеры, возвращает готовый ShiftUpdate
+// с подсказкой и true; иначе false.
+//
+// subject - что именно не передать: метку, просьбу о помощи, энергию.
+func (shift *Shift) requireDataChannel(message string) (ShiftUpdate, bool) {
+	if !shift.channelJammed {
+		return ShiftUpdate{}, false
+	}
+	why := "выключен на замеры"
+	if shift.etherNoise {
+		why = "заглушен"
+	}
+	return flashReply(fmt.Sprintf(
+		"Канал данных %s: %s не передать. Скажите голосом (V).", why, message,
+	)), true
+}
+
+// placeMapMarker ставит метку на карте. Метка живёт pingsLife секунд,
+// видна обоим и передаётся по каналу данных.
+func (shift *Shift) placeMapMarker(from Post, x, y float64) ShiftUpdate {
+	if !(x >= 0 && x < Cols && y >= 0 && y < Rows) {
+		return ShiftUpdate{}
+	}
+	if shift.phase != PhaseDay && shift.phase != PhaseNight {
+		return ShiftUpdate{}
+	}
+	if update, down := shift.requireDataChannel("метку"); down {
+		return update
+	}
+
+	shift.pings = append(shift.pings, Ping{
+		X:     x,
+		Y:     y,
+		From:  from,
+		Until: shift.gameTime + pingsLife,
+	})
+	shift.sayPost(from, fmt.Sprintf("Метка: %s.", SquareName(int(x), int(y))), 0, RadioOpts{})
+	// shift.bot.OnPing(x, y) // TODO Будет реализовано в EFR-16
+	return ShiftUpdate{SnapshotChanged: true}
+}
+
+// requestSupport подсвечивает квадрат "нужна помощь". Живёт 8 секунд,
+// видна обоим, передаётся по каналу данных.
+func (shift *Shift) requestSupport(from Post, square string) ShiftUpdate {
+	if !IsSquareName(square) {
+		return ShiftUpdate{}
+	}
+	if shift.phase != PhaseDay && shift.phase != PhaseNight {
+		return ShiftUpdate{}
+	}
+	if update, down := shift.requireDataChannel("просьбу о помощи"); down {
+		return update
+	}
+
+	shift.squarePings = append(shift.squarePings, SquarePing{
+		Square: square,
+		From:   from,
+		Until:  shift.gameTime + squarePingLife,
+	})
+	shift.sayPost(from, fmt.Sprintf("Нужна помощь в %s!", square), 0, RadioOpts{})
+	// shift.bot.OnHelp(square) // TODO Будет реализовано в EFR-16
+	return ShiftUpdate{SnapshotChanged: true}
+}
+
+// fulfillEnergyRequest передаёт энергию по адресной просьбе.
+// Просьба адресована конкретному посту (r.To == from), её ID пришёл от клиента.
+func (shift *Shift) fulfillEnergyRequest(from Post, requestID int) ShiftUpdate {
+	idx := -1
+	for i, r := range shift.energyRequests {
+		if r.ID == requestID && r.To == from {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return ShiftUpdate{} // просьба уже исполнена или не наша
+	}
+	if update, down := shift.requireDataChannel("энергию"); down {
+		return update
+	}
+
+	req := shift.energyRequests[idx]
+	if shift.energy[from] < req.Cost {
+		return flashReply(fmt.Sprintf("Не хватает энергии: нужно %d ⚡.", req.Cost))
+	}
+
+	shift.energy[from] -= req.Cost
+	shift.energy[req.From] += req.Cost
+	shift.energyRequests = slices.Delete(shift.energyRequests, idx, idx+1)
+	shift.sayPost(from, fmt.Sprintf("Отправил %d ⚡.", req.Cost), 0, RadioOpts{})
+	// shift.bot.OnGift(req) // TODO Будет реализовано в EFR-16
+	return ShiftUpdate{SnapshotChanged: true}
 }

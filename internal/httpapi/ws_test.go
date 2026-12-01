@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -707,9 +708,9 @@ func TestWS_ReconnectGetsBriefingSnapshot(t *testing.T) {
 	reconnected := e.dial(t, host)
 	require.Equal(t, game.PhaseBriefing, readLobby(t, reconnected).Phase)
 	type briefingSnapshot struct {
-		Phase  game.Phase `json:"phase"`
-		Energy int        `json:"energy"`
-		Vision string     `json:"vision"`
+		Phase      game.Phase `json:"phase"`
+		Energy     int        `json:"energy"`
+		Visibility string     `json:"visibility"`
 	}
 	var message struct {
 		Type     string           `json:"type"`
@@ -719,7 +720,7 @@ func TestWS_ReconnectGetsBriefingSnapshot(t *testing.T) {
 	assert.Equal(t, "game", message.Type)
 	assert.Equal(t, game.PhaseBriefing, message.Snapshot.Phase)
 	assert.Equal(t, game.StartEnergy[game.PostWest], message.Snapshot.Energy)
-	assert.Len(t, message.Snapshot.Vision, game.Cols*game.Rows)
+	assert.Len(t, message.Snapshot.Visibility, game.Cols*game.Rows)
 }
 
 // BR-8.1–8.4, BR-8.7: WebSocket передаёт фазы, таймеры и состояние паузы живой смены.
@@ -762,13 +763,44 @@ func TestWS_ShiftCommandsReachGame(t *testing.T) {
 	})
 }
 
+// TestWS_BuildingChangesInSnapshot проверяет публикацию карты после стройки и разбора.
+func TestWS_BuildingChangesInSnapshot(t *testing.T) {
+	t.Parallel()
+	e := newWSEnv(t)
+	c := e.dial(t, e.create(t, game.ModeSolo))
+	readLobby(t, c)
+	writeText(t, c, `{"type":"set_ready","ready":true}`)
+	require.Equal(t, game.PhaseBriefing, readLobby(t, c).Phase)
+	initial := readShiftSnapshot(t, c, func(s shiftSnapshot) bool { return s.Phase == game.PhaseBriefing })
+	require.Len(t, initial.Buildings, 8)
+	writeText(t, c, `{"type":"command","command":{"kind":"complete_briefing"}}`)
+	readShiftSnapshot(t, c, func(s shiftSnapshot) bool { return s.Phase == game.PhaseDay })
+
+	writeText(t, c, `{"type":"command","command":{"kind":"build","building":"turret","x":20,"y":5}}`)
+	built := readShiftSnapshot(t, c, func(s shiftSnapshot) bool { return len(s.Buildings) == len(initial.Buildings)+1 })
+	at := func(b shiftBuilding) bool { return b.X == 20 && b.Y == 5 && b.Type == game.BuildingTurret }
+	assert.True(t, slices.ContainsFunc(built.Buildings, at))
+	assert.Equal(t, initial.Energy-game.Buildings[game.BuildingTurret].Cost, built.Energy)
+
+	writeText(t, c, `{"type":"command","command":{"kind":"demolish","x":20,"y":5}}`)
+	demolished := readShiftSnapshot(t, c, func(s shiftSnapshot) bool { return len(s.Buildings) == len(initial.Buildings) })
+	assert.Equal(t, initial.Buildings, demolished.Buildings)
+}
+
+type shiftBuilding struct {
+	Type game.BuildingType `json:"type"`
+	X    int               `json:"x"`
+	Y    int               `json:"y"`
+}
+
 //nolint:tagliatelle // имена полей заданы протоколом фронтенда
 type shiftSnapshot struct {
-	Phase               game.Phase `json:"phase"`
-	Energy              int        `json:"energy"`
-	DaySecondsRemaining float64    `json:"daySecondsRemaining"`
-	NightSecondsElapsed float64    `json:"nightSecondsElapsed"`
-	Paused              bool       `json:"paused"`
+	Buildings           []shiftBuilding `json:"buildings"`
+	Phase               game.Phase      `json:"phase"`
+	Energy              int             `json:"energy"`
+	DaySecondsRemaining float64         `json:"daySecondsRemaining"`
+	NightSecondsElapsed float64         `json:"nightSecondsElapsed"`
+	Paused              bool            `json:"paused"`
 }
 
 // readShiftSnapshot пропускает события и промежуточные снимки до нужного состояния.

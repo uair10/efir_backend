@@ -133,9 +133,9 @@ func decodeGameCommandWithKind(data json.RawMessage) (game.Command, string, erro
 }
 
 type buildJSON struct {
-	Building game.BuildingType `json:"building"`
-	X        int               `json:"x"`
-	Y        int               `json:"y"`
+	BuildingType game.BuildingType `json:"building"`
+	X            int               `json:"x"`
+	Y            int               `json:"y"`
 }
 
 type demolishJSON struct {

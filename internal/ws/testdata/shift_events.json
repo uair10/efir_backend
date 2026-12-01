@@ -24,6 +24,8 @@
       "name": "shot",
       "x": 0
     },
+    {"kind": "sound", "name": "build", "x": 4},
+    {"kind": "fx", "fx": "boom", "x": 4.5, "y": 7.5},
     {
       "kind": "shot",
       "x1": 1,

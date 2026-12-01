@@ -35,6 +35,8 @@ func TestMarshalGameEvents(t *testing.T) {
 		game.VoiceEvent{From: game.PostWest, Seconds: 2},
 		game.LogEvent{Night: 1, Time: "22:00", Text: "Ночь", Level: "info"},
 		game.SoundEvent{Name: "shot", X: new(0)},
+		game.BuildPlacedEvent{Building: game.Building{X: 4, Y: 7}},
+		game.BuildingLostEvent{Building: game.Building{X: 4, Y: 7}},
 		game.ShotEvent{X1: 1, Y1: 2, X2: 3, Y2: 4, Post: game.PostEast},
 		game.FXEvent{FX: "burst", X: 1, Y: 2},
 		game.CoreHitEvent{},
@@ -60,7 +62,7 @@ func TestDecodeGameCommand(t *testing.T) {
 		want game.Command
 	}{
 		{`{"kind":"complete_briefing"}`, game.CompleteBriefing{}},
-		{`{"kind":"build","building":"turret","x":0,"y":2}`, game.Build{Building: game.BuildingTurret, Y: 2}},
+		{`{"kind":"build","building":"turret","x":0,"y":2}`, game.Build{BuildingType: game.BuildingTurret, Y: 2}},
 		{`{"kind":"demolish","x":1,"y":2}`, game.Demolish{X: 1, Y: 2}},
 		{`{"kind":"place_barricade","gate":"E"}`, game.PlaceBarricade{Gate: game.GateE}},
 		{`{"kind":"remove_barricade","gate":"E"}`, game.RemoveBarricade{Gate: game.GateE}},
