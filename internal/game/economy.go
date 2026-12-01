@@ -10,8 +10,6 @@ var StartEnergy = map[Post]int{
 
 // Стоимость действий и награды в единицах энергии.
 const (
-	// MainShare - доля волны, идущая через ворота основного удара.
-	MainShare     = 0.55
 	ScoutCost     = 10
 	BarricadeCost = 20
 	BarricadeHP   = 150
@@ -34,11 +32,3 @@ const (
 	// DieselPull - работающий дизель шумит: мутанты ближе этого сворачивают к нему.
 	DieselPull = 3
 )
-
-// DieselPos - дизели стоят у ядра с начала смены, по одному на пост.
-//
-//nolint:gochecknoglobals // таблица правил смены
-var DieselPos = map[Post]Cell{
-	PostWest: {12, 9},
-	PostEast: {17, 10},
-}

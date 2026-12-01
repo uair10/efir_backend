@@ -37,16 +37,3 @@ func GameTime(nightT float64) string {
 	m := NightFrom + math.Min(1, nightT/NightSeconds)*NightMinutes
 	return fmt.Sprintf("%02d:%02d", int(math.Floor(m/minutesPerHour))%hoursPerDay, int(math.Floor(math.Mod(m, minutesPerHour))))
 }
-
-// timeLabel возвращает подпись времени для журнала:
-// ночью - "22:00", днём - "день", в остальных фазах - "-".
-func (shift *Shift) timeLabel() string {
-	switch shift.phase {
-	case PhaseNight:
-		return GameTime(shift.nightElapsed.Seconds())
-	case PhaseDay:
-		return "день"
-	default:
-		return "-"
-	}
-}

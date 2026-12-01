@@ -1,4 +1,4 @@
-package game
+package shift
 
 // Shaft - обозначение шахты, которую ставит лаборатория.
 type Shaft struct {

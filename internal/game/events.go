@@ -1,13 +1,108 @@
 package game
 
+import (
+	"errors"
+	"fmt"
+
+	"github.com/uair10/efir_backend/internal/game/buildings"
+	"github.com/uair10/efir_backend/internal/game/grid"
+)
+
+var errUnknownEventValue = errors.New("unknown event value")
+
 // RadioFrom - от кого пришла радиограмма.
-type RadioFrom string
+type RadioFrom uint8
 
-// RadioSystem is the system sender for radio messages.
-const RadioSystem RadioFrom = "sys"
+// Отправители радиограмм в протоколе.
+const (
+	invalidRadioFrom RadioFrom = iota
+	RadioSystem
+	RadioWest
+	RadioEast
+	RadioDrone
+)
 
-// SoundName - имя звука для клиента.
-type SoundName string // TODO Перевести на enum
+// MarshalText кодирует отправителя радиограммы для JSON.
+func (value RadioFrom) MarshalText() ([]byte, error) {
+	names := [...]string{
+		RadioSystem: "sys",
+		RadioWest:   "west",
+		RadioEast:   "east",
+		RadioDrone:  "drone",
+	}
+	if value == invalidRadioFrom || int(value) >= len(names) {
+		return nil, fmt.Errorf("%w: %d", errUnknownEventValue, value)
+	}
+	return []byte(names[value]), nil
+}
+
+// SoundName - звук из набора клиента.
+type SoundName uint8
+
+// Звуки игровых событий.
+const (
+	invalidSound SoundName = iota
+	SoundShot
+	SoundShakal
+	SoundTusha
+	SoundBubble
+	SoundBurst
+	SoundHowl
+	SoundCoreHit
+	SoundBuild
+	SoundDestroyed
+	SoundSiren
+	SoundDawn
+	SoundDrone
+	SoundData
+	SoundCountFinal
+)
+
+// MarshalText кодирует имя звука для JSON.
+func (value SoundName) MarshalText() ([]byte, error) {
+	names := [...]string{
+		SoundShot:       "shot",
+		SoundShakal:     "shakal",
+		SoundTusha:      "tusha",
+		SoundBubble:     "bubble",
+		SoundBurst:      "burst",
+		SoundHowl:       "howl",
+		SoundCoreHit:    "coreHit",
+		SoundBuild:      "build",
+		SoundDestroyed:  "destroyed",
+		SoundSiren:      "siren",
+		SoundDawn:       "dawn",
+		SoundDrone:      "drone",
+		SoundData:       "data",
+		SoundCountFinal: "countFinal",
+	}
+	if value == invalidSound || int(value) >= len(names) {
+		return nil, fmt.Errorf("%w: %d", errUnknownEventValue, value)
+	}
+	return []byte(names[value]), nil
+}
+
+// EffectKind - визуальный эффект на карте.
+type EffectKind uint8
+
+// Эффекты на карте.
+const (
+	invalidEffect EffectKind = iota
+	EffectBurst
+	EffectBoom
+)
+
+// MarshalText кодирует имя эффекта для JSON.
+func (value EffectKind) MarshalText() ([]byte, error) {
+	names := [...]string{
+		EffectBurst: "burst",
+		EffectBoom:  "boom",
+	}
+	if value == invalidEffect || int(value) >= len(names) {
+		return nil, fmt.Errorf("%w: %d", errUnknownEventValue, value)
+	}
+	return []byte(names[value]), nil
+}
 
 // ReportRow - строка сводки.
 type ReportRow struct {
@@ -74,7 +169,7 @@ func (ShotEvent) isEvent() {}
 
 // FXEvent - вспышка/взрыв.
 type FXEvent struct {
-	FX string // "burst" | "boom"
+	FX EffectKind
 	X  float64
 	Y  float64
 }
@@ -88,7 +183,7 @@ func (CoreHitEvent) isEvent() {}
 
 // GateFlashEvent - вспышка на воротах.
 type GateFlashEvent struct {
-	Gate GateID
+	Gate grid.GateID
 }
 
 func (GateFlashEvent) isEvent() {}
@@ -113,14 +208,14 @@ func (ReportEvent) isEvent() {}
 
 // BuildPlacedEvent хранит состояние постройки в момент её размещения.
 type BuildPlacedEvent struct {
-	Building Building
+	Building buildings.Building
 }
 
 func (BuildPlacedEvent) isEvent() {}
 
 // BuildingLostEvent хранит состояние постройки в момент её уничтожения.
 type BuildingLostEvent struct {
-	Building Building
+	Building buildings.Building
 }
 
 func (BuildingLostEvent) isEvent() {}

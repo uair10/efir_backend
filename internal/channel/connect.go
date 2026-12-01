@@ -18,8 +18,10 @@ type ServerMessageType string
 
 // Типы сообщений сервера.
 const (
-	ServerMessageLobby ServerMessageType = "lobby"
-	ServerMessageError ServerMessageType = "error"
+	ServerMessageLobby  ServerMessageType = "lobby"
+	ServerMessageError  ServerMessageType = "error"
+	ServerMessageGame   ServerMessageType = "game"
+	ServerMessageEvents ServerMessageType = "events"
 )
 
 // LobbyMessage - сообщение "lobby": состояние лобби для одного игрока.

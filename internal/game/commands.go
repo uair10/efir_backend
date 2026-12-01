@@ -1,5 +1,10 @@
 package game
 
+import (
+	"github.com/uair10/efir_backend/internal/game/buildings"
+	"github.com/uair10/efir_backend/internal/game/grid"
+)
+
 // Command - команда игрока на любом этапе смены.
 // Закрытый тип-сумма: каждая реализация - конкретная команда.
 //
@@ -31,7 +36,7 @@ func (CompleteBriefing) isCommand() {}
 
 // Build - построить здание.
 type Build struct {
-	BuildingType BuildingType
+	BuildingType buildings.Type
 	X            int
 	Y            int
 }
@@ -48,21 +53,21 @@ func (Demolish) isCommand() {}
 
 // PlaceBarricade - поставить баррикаду на воротах.
 type PlaceBarricade struct {
-	Gate GateID
+	Gate grid.GateID
 }
 
 func (PlaceBarricade) isCommand() {}
 
 // RemoveBarricade - снять баррикаду.
 type RemoveBarricade struct {
-	Gate GateID
+	Gate grid.GateID
 }
 
 func (RemoveBarricade) isCommand() {}
 
 // ScoutGate - запустить дрон к воротам.
 type ScoutGate struct {
-	Gate GateID
+	Gate grid.GateID
 }
 
 func (ScoutGate) isCommand() {}

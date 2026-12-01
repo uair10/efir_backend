@@ -1,11 +1,15 @@
 package channel
 
 import (
+	"crypto/rand"
+	"encoding/binary"
 	"fmt"
 	"log/slog"
+	randv2 "math/rand/v2"
 	"time"
 
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/shift"
 	"github.com/uair10/efir_backend/internal/infrastructure/logging"
 )
 
@@ -14,7 +18,7 @@ import (
 type channelActor struct {
 	code   Code
 	log    *slog.Logger
-	shift  *game.Shift
+	shift  *shift.Shift
 	tokens map[game.Post]Token
 	conns  map[game.Post]*Connection
 
@@ -30,10 +34,14 @@ func newChannelActor(code Code, mode game.Mode, log *slog.Logger) (*channelActor
 	if err != nil {
 		return nil, Token{}, err
 	}
+	var seed [16]byte
+	rand.Read(seed[:])
+	//nolint:gosec // генератор симуляции; токены выдаёт crypto/rand
+	random := randv2.New(randv2.NewPCG(binary.LittleEndian.Uint64(seed[:8]), binary.LittleEndian.Uint64(seed[8:])))
 	return &channelActor{
 		code:           code,
 		log:            log,
-		shift:          game.NewShift(mode),
+		shift:          shift.NewWithRandom(mode, random.Float64),
 		tokens:         map[game.Post]Token{game.PostWest: tok},
 		conns:          make(map[game.Post]*Connection, postsPerChannel),
 		reconnectGrace: defaultReconnectGrace,
@@ -216,7 +224,7 @@ func (actor *channelActor) logLobbyTransition(before game.Phase) {
 
 // publish отправляет личный ответ только автору команды, а общие события и снимки — всем подключённым.
 // События поста получает только игрок на этом посту.
-func (actor *channelActor) publish(before game.Phase, sender *Connection, update game.ShiftUpdate) {
+func (actor *channelActor) publish(before game.Phase, sender *Connection, update shift.Update) {
 	actor.logLobbyTransition(before)
 	if update.LobbyChanged {
 		actor.broadcastLobby()
