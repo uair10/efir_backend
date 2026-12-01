@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// BR-1.4: фиксированный список из 8 позывных в этом порядке.
+// фиксированный список из 8 позывных в этом порядке.
 func TestCallsigns_Order(t *testing.T) {
 	t.Parallel()
 
@@ -30,7 +30,7 @@ func TestParseCallsign(t *testing.T) {
 	}
 }
 
-// BR-1.4: гость получает первый свободный позывной из списка.
+// гость получает первый свободный позывной из списка.
 func TestFirstFreeCallsign(t *testing.T) {
 	t.Parallel()
 
@@ -49,7 +49,7 @@ func TestFirstFreeCallsign(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, ok := firstFreeCallsign(tt.taken...)
+			got, ok := FirstFreeCallsign(tt.taken...)
 			assert.True(t, ok)
 			assert.Equal(t, tt.want, got)
 		})
@@ -61,7 +61,7 @@ func TestFirstFreeCallsign(t *testing.T) {
 func TestFirstFreeCallsign_AllTaken(t *testing.T) {
 	t.Parallel()
 
-	got, ok := firstFreeCallsign(callsigns[:]...)
+	got, ok := FirstFreeCallsign(callsigns[:]...)
 	assert.False(t, ok)
 	assert.Empty(t, got)
 }

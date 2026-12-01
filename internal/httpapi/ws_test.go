@@ -32,9 +32,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/uair10/efir_backend/internal/game"
-
 	"github.com/uair10/efir_backend/internal/channel"
+	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/buildings"
+	"github.com/uair10/efir_backend/internal/game/grid"
 	"github.com/uair10/efir_backend/internal/infrastructure/config"
 	"github.com/uair10/efir_backend/internal/ws"
 )
@@ -720,7 +721,7 @@ func TestWS_ReconnectGetsBriefingSnapshot(t *testing.T) {
 	assert.Equal(t, "game", message.Type)
 	assert.Equal(t, game.PhaseBriefing, message.Snapshot.Phase)
 	assert.Equal(t, game.StartEnergy[game.PostWest], message.Snapshot.Energy)
-	assert.Len(t, message.Snapshot.Visibility, game.Cols*game.Rows)
+	assert.Len(t, message.Snapshot.Visibility, grid.Cols*grid.Rows)
 }
 
 // BR-8.1–8.4, BR-8.7: WebSocket передаёт фазы, таймеры и состояние паузы живой смены.
@@ -778,9 +779,9 @@ func TestWS_BuildingChangesInSnapshot(t *testing.T) {
 
 	writeText(t, c, `{"type":"command","command":{"kind":"build","building":"turret","x":20,"y":5}}`)
 	built := readShiftSnapshot(t, c, func(s shiftSnapshot) bool { return len(s.Buildings) == len(initial.Buildings)+1 })
-	at := func(b shiftBuilding) bool { return b.X == 20 && b.Y == 5 && b.Type == game.BuildingTurret }
+	at := func(b shiftBuilding) bool { return b.X == 20 && b.Y == 5 && b.Type == buildings.Turret }
 	assert.True(t, slices.ContainsFunc(built.Buildings, at))
-	assert.Equal(t, initial.Energy-game.Buildings[game.BuildingTurret].Cost, built.Energy)
+	assert.Equal(t, initial.Energy-buildings.Specs[buildings.Turret].Cost, built.Energy)
 
 	writeText(t, c, `{"type":"command","command":{"kind":"demolish","x":20,"y":5}}`)
 	demolished := readShiftSnapshot(t, c, func(s shiftSnapshot) bool { return len(s.Buildings) == len(initial.Buildings) })
@@ -788,9 +789,9 @@ func TestWS_BuildingChangesInSnapshot(t *testing.T) {
 }
 
 type shiftBuilding struct {
-	Type game.BuildingType `json:"type"`
-	X    int               `json:"x"`
-	Y    int               `json:"y"`
+	Type buildings.Type `json:"type"`
+	X    int            `json:"x"`
+	Y    int            `json:"y"`
 }
 
 //nolint:tagliatelle // имена полей заданы протоколом фронтенда

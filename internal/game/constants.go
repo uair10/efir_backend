@@ -1,26 +1,18 @@
 package game
 
-// Post - пост в канале. Запад у того, кто открыл канал;
-// восток у гостя или у бота в одиночной игре.
-type Post string
+import "github.com/uair10/efir_backend/internal/game/posts"
+
+// Post - пост участника в игровом контракте.
+type Post = posts.ID
 
 // Посты канала.
 const (
-	PostWest Post = "west"
-	PostEast Post = "east"
+	PostWest = posts.West
+	PostEast = posts.East
 )
 
-// Host - тот, кто открыл канал: он на Западе и только он начинает ночь.
+// Host - пост хоста.
 const Host = PostWest
-
-// IsValid - p один из постов канала.
-func (p Post) IsValid() bool {
-	switch p {
-	case PostWest, PostEast:
-		return true
-	}
-	return false
-}
 
 // Mode - режим игры.
 type Mode string
@@ -66,3 +58,11 @@ const (
 	LogLevelHead  LogLevel = "head"
 	LogLevelSum   LogLevel = "sum"
 )
+
+// OtherPost - противоположный пост.
+func OtherPost(p Post) Post {
+	if p == PostWest {
+		return PostEast
+	}
+	return PostWest
+}

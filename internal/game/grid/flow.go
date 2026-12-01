@@ -1,4 +1,4 @@
-package game
+package grid
 
 const (
 	buildingPenalty = 14
@@ -78,6 +78,11 @@ func coreFlowTargets() [4]Cell {
 // карты пропускаются. hasBuilding проверяет наличие постройки по индексу клетки.
 // При hasBuilding == nil карта считается пустой.
 func ComputeFlowField(hasBuilding func(index int) bool, targets []Cell) FlowField {
+	return buildFlowField(hasBuilding, targets, nil)
+}
+
+// buildFlowField исключает непроходимые клетки из поиска для ревунов.
+func buildFlowField(hasBuilding func(int) bool, targets []Cell, blocked func(int) bool) FlowField {
 	if targets == nil {
 		core := coreFlowTargets()
 		targets = core[:]
@@ -97,28 +102,36 @@ func ComputeFlowField(hasBuilding func(index int) bool, targets []Cell) FlowFiel
 		if current.cost != field[current.index] {
 			continue
 		}
-		x, y := current.index%Cols, current.index/Cols
-		for _, offset := range cardinalOffsets {
-			nx, ny := x+offset.X, y+offset.Y
-			if !InBounds(nx, ny) {
-				continue
-			}
-
-			// Поиск идёт от целей. При обновлении соседа учитываем стоимость входа
-			// в его клетку, поскольку при движении к цели мутант сначала войдёт
-			// в неё. Через постройку можно пройти с дополнительным штрафом.
-			next := CellIndex(nx, ny)
-			cost := current.cost + 1
-			if hasBuilding != nil && hasBuilding(next) {
-				cost += buildingPenalty
-			}
-			if cost < field[next] {
-				field[next] = cost
-				queue.push(flowItem{cost: cost, index: next})
-			}
-		}
+		relaxFlowNeighbors(&field, &queue, current, hasBuilding, blocked)
 	}
 	return field
+}
+
+// relaxFlowNeighbors обновляет путь из соседних клеток через текущую.
+func relaxFlowNeighbors(field *FlowField, queue *flowHeap, current flowItem, hasBuilding, blocked func(int) bool) {
+	x, y := current.index%Cols, current.index/Cols
+	for _, offset := range cardinalOffsets {
+		nx, ny := x+offset.X, y+offset.Y
+		if !InBounds(nx, ny) {
+			continue
+		}
+
+		// Поиск идёт от целей. При обновлении соседа учитываем стоимость входа
+		// в его клетку, поскольку при движении к цели мутант сначала войдёт
+		// в неё. Через постройку можно пройти с дополнительным штрафом.
+		next := CellIndex(nx, ny)
+		if blocked != nil && blocked(next) {
+			continue
+		}
+		cost := current.cost + 1
+		if hasBuilding != nil && hasBuilding(next) {
+			cost += buildingPenalty
+		}
+		if cost < field[next] {
+			field[next] = cost
+			queue.push(flowItem{cost: cost, index: next})
+		}
+	}
 }
 
 func seedFlowQueue(field *FlowField, targets []Cell) flowHeap {

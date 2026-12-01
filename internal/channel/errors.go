@@ -3,7 +3,7 @@ package channel
 import (
 	"errors"
 
-	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/shift"
 )
 
 // Доменные ошибки. HTTP-слой отображает их на статусы.
@@ -11,7 +11,7 @@ var (
 	// ErrNotFound - канала нет или он одиночный.
 	ErrNotFound = errors.New("channel not found")
 	// ErrFull - в канале нет свободного поста.
-	ErrFull = game.ErrPostTaken
+	ErrFull = shift.ErrPostTaken
 	// ErrTooManyChannels - открыто GAME_MAX_CHANNELS каналов.
 	ErrTooManyChannels = errors.New("too many channels")
 	// ErrCodeCollision - maxCodeAttempts кодов подряд заняты.
@@ -27,9 +27,9 @@ var (
 	// ErrRegistryClosed - реестр закрыт (сервер останавливается), новых каналов нет.
 	ErrRegistryClosed = errors.New("registry closed")
 	// ErrCallsignTaken - позывной уже занят.
-	ErrCallsignTaken = game.ErrCallsignTaken
+	ErrCallsignTaken = shift.ErrCallsignTaken
 	// ErrCallsignLocked - игрок уже готов, позывной не меняется.
-	ErrCallsignLocked = game.ErrCallsignLocked
+	ErrCallsignLocked = shift.ErrCallsignLocked
 	// ErrPartnerMissing - "Готов", когда напарника в канале нет.
-	ErrPartnerMissing = game.ErrPartnerMissing
+	ErrPartnerMissing = shift.ErrPartnerMissing
 )

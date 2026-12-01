@@ -154,7 +154,7 @@ func TestLifecycle_IdleLobbyTimerResets(t *testing.T) {
 	})
 }
 
-// BR-5.2–5.3: используем поля протокола, чтобы тест не зависел от будущих Go-типов смены.
+// TestLifecycle_ShiftReconnectAndExpiry проверяет возврат в смену и паузу после истечения срока.
 func TestLifecycle_ShiftReconnectAndExpiry(t *testing.T) {
 	t.Parallel()
 
@@ -177,9 +177,9 @@ func TestLifecycle_ShiftReconnectAndExpiry(t *testing.T) {
 		require.NotNil(t, lobby.Players[game.PostEast])
 		assert.True(t, lobby.Players[game.PostEast].Connected)
 
-		snapshot := lastLifecycleSnapshot(t, drain(guestSock))
+		snapshot := lastLifecycleSnapshot(drain(guestSock))
 		require.NotNil(t, snapshot, "возврат в смену сразу отдаёт снимок")
-		assert.Equal(t, "briefing", snapshot.Phase)
+		assert.Equal(t, game.PhaseBriefing, snapshot.Phase)
 		assert.Equal(t, 40, snapshot.Energy)
 
 		reconnected.Disconnect()
@@ -188,7 +188,7 @@ func TestLifecycle_ShiftReconnectAndExpiry(t *testing.T) {
 
 		advance(2 * time.Second)
 		msgs := drain(p.hostSock)
-		snapshot = lastLifecycleSnapshot(t, msgs)
+		snapshot = lastLifecycleSnapshot(msgs)
 		require.NotNil(t, snapshot)
 		assert.True(t, snapshot.Paused, "после истечения срока смена на паузе")
 		assertLostPartnerRadio(t, msgs)
@@ -204,9 +204,8 @@ func assertShiftRunningDuringGrace(t *testing.T, sock *fakeSocket) {
 		advance(step)
 		remaining -= step
 		for _, msg := range drain(sock) {
-			decoded := decodeLifecycleMessage(t, msg)
-			if decoded.Type == "game" && decoded.Snapshot != nil {
-				require.False(t, decoded.Snapshot.Paused, "смена ещё в пределах срока возврата")
+			if snapshot, ok := msg.Payload.(game.Snapshot); ok {
+				require.False(t, snapshot.Paused, "смена ещё в пределах срока возврата")
 			}
 		}
 	}
@@ -217,12 +216,12 @@ func assertLostPartnerRadio(t *testing.T, msgs []Message) {
 	t.Helper()
 	lines := 0
 	for _, msg := range msgs {
-		decoded := decodeLifecycleMessage(t, msg)
-		if decoded.Type != "events" {
+		events, ok := msg.Payload.([]game.Event)
+		if !ok {
 			continue
 		}
-		for _, ev := range decoded.Events {
-			if ev.Kind == "radio" && ev.From == "sys" && ev.Text == "Напарник пропал из эфира" {
+		for _, ev := range events {
+			if radio, ok := ev.(game.RadioEvent); ok && radio.From == game.RadioSystem && radio.Text == "Напарник пропал из эфира" {
 				lines++
 			}
 		}
@@ -231,52 +230,11 @@ func assertLostPartnerRadio(t *testing.T, msgs []Message) {
 }
 
 // lastLifecycleSnapshot находит самый свежий игровой снимок в пачке сообщений.
-func lastLifecycleSnapshot(t *testing.T, msgs []Message) *lifecycleSnapshot {
-	t.Helper()
+func lastLifecycleSnapshot(msgs []Message) *game.Snapshot {
 	for _, msg := range slices.Backward(msgs) {
-		decoded := decodeLifecycleMessage(t, msg)
-		if decoded.Type == "game" && decoded.Snapshot != nil {
-			return decoded.Snapshot
+		if snapshot, ok := msg.Payload.(game.Snapshot); ok {
+			return &snapshot
 		}
 	}
 	return nil
-}
-
-type lifecycleMessage struct {
-	Type     string
-	Snapshot *lifecycleSnapshot
-	Events   []lifecycleEvent
-}
-
-type lifecycleSnapshot struct {
-	Phase  string
-	Energy int
-	Paused bool
-}
-
-type lifecycleEvent struct {
-	Kind string
-	From string
-	Text string
-}
-
-// decodeLifecycleMessage extracts the domain messages relevant to the lifecycle.
-func decodeLifecycleMessage(t *testing.T, msg Message) lifecycleMessage {
-	t.Helper()
-	switch payload := msg.Payload.(type) {
-	case game.Snapshot:
-		return lifecycleMessage{Type: "game", Snapshot: &lifecycleSnapshot{
-			Phase: string(payload.Phase), Energy: payload.Energy, Paused: payload.Paused,
-		}}
-	case []game.Event:
-		decoded := lifecycleMessage{Type: "events"}
-		for _, event := range payload {
-			if radio, ok := event.(game.RadioEvent); ok {
-				decoded.Events = append(decoded.Events, lifecycleEvent{Kind: "radio", From: string(radio.From), Text: radio.Text})
-			}
-		}
-		return decoded
-	default:
-		return lifecycleMessage{}
-	}
 }

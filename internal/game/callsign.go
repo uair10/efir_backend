@@ -39,9 +39,9 @@ func ParseCallsign(s string) (Callsign, bool) {
 	return "", false
 }
 
-// firstFreeCallsign возвращает первый позывной из списка, которого нет в taken.
+// FirstFreeCallsign возвращает первый позывной из списка, которого нет в taken.
 // ok == false - свободных не осталось.
-func firstFreeCallsign(taken ...Callsign) (Callsign, bool) {
+func FirstFreeCallsign(taken ...Callsign) (Callsign, bool) {
 	for _, c := range callsigns {
 		if !slices.Contains(taken, c) {
 			return c, true

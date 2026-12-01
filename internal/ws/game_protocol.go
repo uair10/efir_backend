@@ -5,7 +5,11 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/uair10/efir_backend/internal/channel"
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/buildings"
+	"github.com/uair10/efir_backend/internal/game/enemies"
+	"github.com/uair10/efir_backend/internal/game/grid"
 )
 
 //nolint:tagliatelle // the WebSocket contract uses camelCase fields
@@ -26,7 +30,7 @@ type gameSnapshotJSON struct {
 	CoreHP              float64                       `json:"coreHp"`
 	Card                *cardViewJSON                 `json:"card"`
 	Shaft               *shaftViewJSON                `json:"shaft"`
-	OpenGate            *game.GateID                  `json:"openGate"`
+	OpenGate            *grid.GateID                  `json:"openGate"`
 	EtherNoise          bool                          `json:"etherNoise"`
 	ChannelJammed       bool                          `json:"channelJammed"`
 	CoreJammed          bool                          `json:"coreJammed"`
@@ -35,7 +39,7 @@ type gameSnapshotJSON struct {
 	Buildings           []buildingViewJSON            `json:"buildings"`
 	Enemies             []enemyViewJSON               `json:"enemies"`
 	Barricades          []barricadeViewJSON           `json:"barricades"`
-	GateIntel           map[game.GateID]gateIntelJSON `json:"gateIntel"`
+	GateIntel           map[grid.GateID]gateIntelJSON `json:"gateIntel"`
 	Drones              []droneViewJSON               `json:"drones"`
 	Pings               []pingViewJSON                `json:"pings"`
 	SquarePings         []squarePingViewJSON          `json:"squarePings"`
@@ -45,34 +49,34 @@ type gameSnapshotJSON struct {
 
 //nolint:tagliatelle // the WebSocket contract uses camelCase fields
 type buildingViewJSON struct {
-	Type   game.BuildingType `json:"type"`
-	X      int               `json:"x"`
-	Y      int               `json:"y"`
-	Post   game.Post         `json:"post"`
-	HP     float64           `json:"hp"`
-	MaxHP  float64           `json:"maxHp"`
-	Angle  float64           `json:"angle"`
-	Jammed bool              `json:"jammed"`
-	Hit    bool              `json:"hit"`
-	Kills  int               `json:"kills"`
+	Type   buildings.Type `json:"type"`
+	X      int            `json:"x"`
+	Y      int            `json:"y"`
+	Post   game.Post      `json:"post"`
+	HP     float64        `json:"hp"`
+	MaxHP  float64        `json:"maxHp"`
+	Angle  float64        `json:"angle"`
+	Jammed bool           `json:"jammed"`
+	Hit    bool           `json:"hit"`
+	Kills  int            `json:"kills"`
 }
 
 //nolint:tagliatelle // the WebSocket contract uses camelCase fields
 type enemyViewJSON struct {
-	ID    int            `json:"id"`
-	Type  game.EnemyType `json:"type"`
-	X     float64        `json:"x"`
-	Y     float64        `json:"y"`
-	HP    float64        `json:"hp"`
-	MaxHP float64        `json:"maxHp"`
-	Dir   float64        `json:"dir"`
-	Hit   bool           `json:"hit"`
-	Gate  game.GateID    `json:"gate"`
+	ID    int          `json:"id"`
+	Type  enemies.Type `json:"type"`
+	X     float64      `json:"x"`
+	Y     float64      `json:"y"`
+	HP    float64      `json:"hp"`
+	MaxHP float64      `json:"maxHp"`
+	Dir   float64      `json:"dir"`
+	Hit   bool         `json:"hit"`
+	Gate  grid.GateID  `json:"gate"`
 }
 
 //nolint:tagliatelle // the WebSocket contract uses camelCase fields
 type barricadeViewJSON struct {
-	Gate  game.GateID `json:"gate"`
+	Gate  grid.GateID `json:"gate"`
 	Owner game.Post   `json:"owner"`
 	HP    float64     `json:"hp"`
 	MaxHP float64     `json:"maxHp"`
@@ -86,7 +90,7 @@ type gateIntelJSON struct {
 }
 
 type droneViewJSON struct {
-	Gate     game.GateID `json:"gate"`
+	Gate     grid.GateID `json:"gate"`
 	By       game.Post   `json:"by"`
 	Progress float64     `json:"progress"`
 }
@@ -112,20 +116,20 @@ type shaftViewJSON struct {
 
 //nolint:tagliatelle // the WebSocket contract uses camelCase fields
 type cardViewJSON struct {
-	From     string  `json:"from"`
-	Title    string  `json:"title"`
-	Text     string  `json:"text"`
-	Price    *string `json:"price"`
-	Vote     *bool   `json:"vote"`
-	MateVote *bool   `json:"mateVote"`
-	Result   *string `json:"result"`
-	Note     *string `json:"note"`
+	From     string           `json:"from"`
+	Title    string           `json:"title"`
+	Text     string           `json:"text"`
+	Price    *string          `json:"price"`
+	Vote     *bool            `json:"vote"`
+	MateVote *bool            `json:"mateVote"`
+	Result   *game.VoteResult `json:"result"`
+	Note     *string          `json:"note"`
 }
 
 type energyRequestJSON struct {
-	ID   int               `json:"id"`
-	Type game.BuildingType `json:"type"`
-	Cost int               `json:"cost"`
+	ID   int            `json:"id"`
+	Type buildings.Type `json:"type"`
+	Cost int            `json:"cost"`
 }
 
 type reportRowJSON struct {
@@ -134,8 +138,45 @@ type reportRowJSON struct {
 	Bad   bool   `json:"bad,omitempty"`
 }
 
+// eventKind is the WebSocket discriminator for game events.
+type eventKind uint8
+
+const (
+	invalidEventKind eventKind = iota
+	eventRadio
+	eventVoice
+	eventLog
+	eventSound
+	eventShot
+	eventFx
+	eventCoreHit
+	eventGateFlash
+	eventFlash
+	eventReport
+)
+
+// MarshalText кодирует тип события для JSON.
+func (value eventKind) MarshalText() ([]byte, error) {
+	names := [...]string{
+		eventRadio:     "radio",
+		eventVoice:     "voice",
+		eventLog:       "log",
+		eventSound:     "sound",
+		eventShot:      "shot",
+		eventFx:        "fx",
+		eventCoreHit:   "core_hit",
+		eventGateFlash: "gate_flash",
+		eventFlash:     "flash",
+		eventReport:    "report",
+	}
+	if value == invalidEventKind || int(value) >= len(names) {
+		return nil, fmt.Errorf("%w: %d", errUnknownGameEvent, value)
+	}
+	return []byte(names[value]), nil
+}
+
 type radioEventJSON struct {
-	Kind    string         `json:"kind"`
+	Kind    eventKind      `json:"kind"`
 	From    game.RadioFrom `json:"from"`
 	Text    string         `json:"text"`
 	Level   game.LogLevel  `json:"level,omitempty"`
@@ -143,14 +184,14 @@ type radioEventJSON struct {
 }
 
 type voiceEventJSON struct {
-	Kind    string    `json:"kind"`
+	Kind    eventKind `json:"kind"`
 	From    game.Post `json:"from"`
 	Seconds int       `json:"seconds"`
 	Garbled bool      `json:"garbled"`
 }
 
 type logEventJSON struct {
-	Kind  string        `json:"kind"`
+	Kind  eventKind     `json:"kind"`
 	Night int           `json:"night"`
 	Time  string        `json:"time"`
 	Text  string        `json:"text"`
@@ -158,14 +199,14 @@ type logEventJSON struct {
 }
 
 type soundEventJSON struct {
-	Kind string         `json:"kind"`
+	Kind eventKind      `json:"kind"`
 	Name game.SoundName `json:"name"`
 	X    *int           `json:"x,omitempty"`
 	Mine bool           `json:"mine,omitempty"`
 }
 
 type shotEventJSON struct {
-	Kind string    `json:"kind"`
+	Kind eventKind `json:"kind"`
 	X1   float64   `json:"x1"`
 	Y1   float64   `json:"y1"`
 	X2   float64   `json:"x2"`
@@ -174,28 +215,28 @@ type shotEventJSON struct {
 }
 
 type fxEventJSON struct {
-	Kind string  `json:"kind"`
-	FX   string  `json:"fx"`
-	X    float64 `json:"x"`
-	Y    float64 `json:"y"`
+	Kind eventKind       `json:"kind"`
+	FX   game.EffectKind `json:"fx"`
+	X    float64         `json:"x"`
+	Y    float64         `json:"y"`
 }
 
 type coreHitEventJSON struct {
-	Kind string `json:"kind"`
+	Kind eventKind `json:"kind"`
 }
 
 type gateFlashEventJSON struct {
-	Kind string      `json:"kind"`
-	Gate game.GateID `json:"gate"`
+	Kind eventKind   `json:"kind"`
+	Gate grid.GateID `json:"gate"`
 }
 
 type flashEventJSON struct {
-	Kind string `json:"kind"`
-	Text string `json:"text"`
+	Kind eventKind `json:"kind"`
+	Text string    `json:"text"`
 }
 
 type reportEventJSON struct {
-	Kind  string          `json:"kind"`
+	Kind  eventKind       `json:"kind"`
 	Title string          `json:"title"`
 	Text  string          `json:"text,omitempty"`
 	Rows  []reportRowJSON `json:"rows"`
@@ -208,9 +249,9 @@ func marshalPayload(payload any) ([]byte, error) {
 	switch value := payload.(type) {
 	case game.Snapshot:
 		return encodeJSON(struct {
-			Type     string           `json:"type"`
-			Snapshot gameSnapshotJSON `json:"snapshot"`
-		}{"game", snapshotJSON(value)})
+			Type     channel.ServerMessageType `json:"type"`
+			Snapshot gameSnapshotJSON          `json:"snapshot"`
+		}{channel.ServerMessageGame, snapshotJSON(value)})
 	case []game.Event:
 		events := make([]any, 0, len(value))
 		for _, event := range value {
@@ -221,16 +262,16 @@ func marshalPayload(payload any) ([]byte, error) {
 			events = append(events, encoded)
 		}
 		return encodeJSON(struct {
-			Type   string `json:"type"`
-			Events []any  `json:"events"`
-		}{"events", events})
+			Type   channel.ServerMessageType `json:"type"`
+			Events []any                     `json:"events"`
+		}{channel.ServerMessageEvents, events})
 	default:
 		return encodeJSON(payload)
 	}
 }
 
 func snapshotJSON(snapshot game.Snapshot) gameSnapshotJSON {
-	intel := make(map[game.GateID]gateIntelJSON, len(snapshot.GateIntel))
+	intel := make(map[grid.GateID]gateIntelJSON, len(snapshot.GateIntel))
 	for gate, info := range snapshot.GateIntel {
 		entry := gateIntelJSON{Lost: info.Lost}
 		if !info.Lost {
@@ -292,30 +333,30 @@ func eventJSON(event game.Event) (any, error) {
 	switch value := event.(type) {
 	case game.BuildPlacedEvent:
 		// Карта обновляется снимком, а событие запускает звук стройки.
-		return soundEventJSON{Kind: "sound", Name: "build", X: &value.Building.X}, nil
+		return soundEventJSON{Kind: eventSound, Name: game.SoundBuild, X: &value.Building.X}, nil
 	case game.BuildingLostEvent:
 		center := value.Building.Center()
-		return fxEventJSON{Kind: "fx", FX: "boom", X: center.X, Y: center.Y}, nil
+		return fxEventJSON{Kind: eventFx, FX: game.EffectBoom, X: center.X, Y: center.Y}, nil
 	case game.RadioEvent:
-		return radioEventJSON{Kind: "radio", From: value.From, Text: value.Text, Level: value.Level, Garbled: value.Garbled}, nil
+		return radioEventJSON{Kind: eventRadio, From: value.From, Text: value.Text, Level: value.Level, Garbled: value.Garbled}, nil
 	case game.VoiceEvent:
-		return voiceEventJSON{Kind: "voice", From: value.From, Seconds: value.Seconds, Garbled: value.Garbled}, nil
+		return voiceEventJSON{Kind: eventVoice, From: value.From, Seconds: value.Seconds, Garbled: value.Garbled}, nil
 	case game.LogEvent:
-		return logEventJSON{Kind: "log", Night: value.Night, Time: value.Time, Text: value.Text, Level: value.Level}, nil
+		return logEventJSON{Kind: eventLog, Night: value.Night, Time: value.Time, Text: value.Text, Level: value.Level}, nil
 	case game.SoundEvent:
-		return soundEventJSON{Kind: "sound", Name: value.Name, X: value.X, Mine: value.Mine}, nil
+		return soundEventJSON{Kind: eventSound, Name: value.Name, X: value.X, Mine: value.Mine}, nil
 	case game.ShotEvent:
-		return shotEventJSON{Kind: "shot", X1: value.X1, Y1: value.Y1, X2: value.X2, Y2: value.Y2, Post: value.Post}, nil
+		return shotEventJSON{Kind: eventShot, X1: value.X1, Y1: value.Y1, X2: value.X2, Y2: value.Y2, Post: value.Post}, nil
 	case game.FXEvent:
-		return fxEventJSON{Kind: "fx", FX: value.FX, X: value.X, Y: value.Y}, nil
+		return fxEventJSON{Kind: eventFx, FX: value.FX, X: value.X, Y: value.Y}, nil
 	case game.CoreHitEvent:
-		return coreHitEventJSON{Kind: "core_hit"}, nil
+		return coreHitEventJSON{Kind: eventCoreHit}, nil
 	case game.GateFlashEvent:
-		return gateFlashEventJSON{Kind: "gate_flash", Gate: value.Gate}, nil
+		return gateFlashEventJSON{Kind: eventGateFlash, Gate: value.Gate}, nil
 	case game.FlashEvent:
-		return flashEventJSON{Kind: "flash", Text: value.Text}, nil
+		return flashEventJSON{Kind: eventFlash, Text: value.Text}, nil
 	case game.ReportEvent:
-		return reportEventJSON{Kind: "report", Title: value.Title, Text: value.Text, Rows: mapSlice(value.Rows, func(row game.ReportRow) reportRowJSON { return reportRowJSON(row) }), Next: value.Next, Final: value.Final}, nil
+		return reportEventJSON{Kind: eventReport, Title: value.Title, Text: value.Text, Rows: mapSlice(value.Rows, func(row game.ReportRow) reportRowJSON { return reportRowJSON(row) }), Next: value.Next, Final: value.Final}, nil
 	}
 	return nil, fmt.Errorf("%w: %T", errUnknownGameEvent, event)
 }

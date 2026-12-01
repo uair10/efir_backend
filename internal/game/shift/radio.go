@@ -1,32 +1,41 @@
-package game
+package shift
 
-import "time"
+import (
+	"time"
+
+	"github.com/uair10/efir_backend/internal/game"
+)
 
 // RadioOpts задаёт уровень и адресата реплики.
 type RadioOpts struct {
-	Level    LogLevel
-	Receiver *Post // nil - всем
+	Level    game.LogLevel
+	Receiver *game.Post // nil - всем
 	NoLog    bool
 }
 
 // QueuedRadioMessage - реплика в эфире, ждущая своего времени.
 type QueuedRadioMessage struct {
 	At       time.Duration
-	From     RadioFrom
+	From     game.RadioFrom
 	Text     string
-	Level    LogLevel
-	Receiver *Post // nil - всем
+	Level    game.LogLevel
+	Receiver *game.Post // nil - всем
 	NoLog    bool
 }
 
 // sayPost - реплика от имени поста (игрока).
-func (shift *Shift) sayPost(post Post, text string, delay time.Duration, opts RadioOpts) {
-	shift.queueRadioMessage(RadioFrom(post), text, delay, opts)
+func (shift *Shift) sayPost(post game.Post, text string, delay time.Duration, opts RadioOpts) {
+	switch post {
+	case game.PostWest:
+		shift.queueRadioMessage(game.RadioWest, text, delay, opts)
+	case game.PostEast:
+		shift.queueRadioMessage(game.RadioEast, text, delay, opts)
+	}
 }
 
 // queueRadioMessage ставит реплику в радио в очередь. delay = 0 - доедет на ближайшем flushRadio,
 // то есть в конце текущего Apply/Tick.
-func (shift *Shift) queueRadioMessage(from RadioFrom, text string, delay time.Duration, opts RadioOpts) {
+func (shift *Shift) queueRadioMessage(from game.RadioFrom, text string, delay time.Duration, opts RadioOpts) {
 	shift.queuedRadioMessages = append(shift.queuedRadioMessages, QueuedRadioMessage{
 		At:       shift.gameTime + delay,
 		From:     from,
@@ -39,22 +48,22 @@ func (shift *Shift) queueRadioMessage(from RadioFrom, text string, delay time.Du
 
 // flushRadio доставляет созревшие реплики и возвращает их.
 // Общие реплики идут в Events, приватные (Receiver != nil) - в PostEvents.
-func (shift *Shift) flushRadio() ([]Event, map[Post][]Event) {
+func (shift *Shift) flushRadio() ([]game.Event, map[game.Post][]game.Event) {
 	if len(shift.queuedRadioMessages) == 0 {
 		return nil, nil
 	}
-	var events []Event
-	var perPost map[Post][]Event
+	var events []game.Event
+	var perPost map[game.Post][]game.Event
 	due := shift.queuedRadioMessages[:0]
 	for _, msg := range shift.queuedRadioMessages {
 		if msg.At > shift.gameTime {
 			due = append(due, msg)
 			continue
 		}
-		ev := RadioEvent{From: msg.From, Text: msg.Text, Level: msg.Level}
+		ev := game.RadioEvent{From: msg.From, Text: msg.Text, Level: msg.Level}
 		if msg.Receiver != nil {
 			if perPost == nil {
-				perPost = make(map[Post][]Event)
+				perPost = make(map[game.Post][]game.Event)
 			}
 			perPost[*msg.Receiver] = append(perPost[*msg.Receiver], ev)
 		} else {
@@ -66,12 +75,12 @@ func (shift *Shift) flushRadio() ([]Event, map[Post][]Event) {
 }
 
 // appendRadio добавляет созревшие реплики к событиям той же команды или такта.
-func (shift *Shift) appendRadio(update *ShiftUpdate) {
+func (shift *Shift) appendRadio(update *Update) {
 	events, perPost := shift.flushRadio()
 	update.Events = append(update.Events, events...)
 	if len(perPost) > 0 {
 		if update.PostEvents == nil {
-			update.PostEvents = make(map[Post][]Event, len(perPost))
+			update.PostEvents = make(map[game.Post][]game.Event, len(perPost))
 		}
 		for post, evs := range perPost {
 			update.PostEvents[post] = append(update.PostEvents[post], evs...)

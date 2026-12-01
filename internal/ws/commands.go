@@ -8,6 +8,8 @@ import (
 
 	"github.com/uair10/efir_backend/internal/channel"
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/buildings"
+	"github.com/uair10/efir_backend/internal/game/grid"
 	"github.com/uair10/efir_backend/internal/infrastructure/logging"
 )
 
@@ -24,25 +26,33 @@ func CommandReceiver(log *slog.Logger, conn *channel.Connection) func([]byte) {
 	}
 }
 
+type clientMessageType string
+
+const (
+	clientSetCallsign clientMessageType = "set_callsign"
+	clientSetReady    clientMessageType = "set_ready"
+	clientCommand     clientMessageType = "command"
+)
+
 // decodeClientCommand поддерживает плоские сообщения лобби и вложенные команды смены.
 //
 //nolint:ireturn // игра принимает закрытый набор типов команд
 func decodeClientCommand(data []byte) (game.Command, string, error) {
 	var envelope struct {
-		Type    string          `json:"type"`
-		Command json.RawMessage `json:"command"`
+		Type    clientMessageType `json:"type"`
+		Command json.RawMessage   `json:"command"`
 	}
 	if err := json.Unmarshal(data, &envelope); err != nil {
 		return nil, "", fmt.Errorf("decode message type: %w", err)
 	}
 	switch envelope.Type {
-	case "set_callsign":
+	case clientSetCallsign:
 		cmd, err := decodeCallsign(data)
-		return cmd, envelope.Type, err
-	case "set_ready":
+		return cmd, string(envelope.Type), err
+	case clientSetReady:
 		cmd, err := decodeReady(data)
-		return cmd, envelope.Type, err
-	case "command":
+		return cmd, string(envelope.Type), err
+	case clientCommand:
 		return decodeGameCommandWithKind(envelope.Command)
 	default:
 		return nil, "", fmt.Errorf("%w: message type %q", errUnknownGameCommand, envelope.Type)
@@ -75,27 +85,47 @@ var errUnknownGameCommand = errors.New("unknown game command")
 
 type gameCommandDecoder func(json.RawMessage) (game.Command, error)
 
+type commandKind string
+
+const (
+	commandCompleteBriefing     commandKind = "complete_briefing"
+	commandBuild                commandKind = "build"
+	commandDemolish             commandKind = "demolish"
+	commandPlaceBarricade       commandKind = "place_barricade"
+	commandRemoveBarricade      commandKind = "remove_barricade"
+	commandScoutGate            commandKind = "scout_gate"
+	commandPlaceMapMarker       commandKind = "place_map_marker"
+	commandRequestSupport       commandKind = "request_support"
+	commandFulfillEnergyRequest commandKind = "fulfill_energy_request"
+	commandRefuelDiesel         commandKind = "refuel_diesel"
+	commandVoteOnRequest        commandKind = "vote_on_request"
+	commandStartNight           commandKind = "start_night"
+	commandSetPaused            commandKind = "set_paused"
+	commandStartNextDay         commandKind = "start_next_day"
+	commandVoice                commandKind = "voice"
+)
+
 // gameCommandDecoders is the wire contract for shift commands.
 //
 //nolint:gochecknoglobals // fixed dispatch table shared by connections
-var gameCommandDecoders = map[string]gameCommandDecoder{
-	"complete_briefing": commandWithoutFields(game.CompleteBriefing{}),
-	"build":             commandWithFields(func(value buildJSON) game.Build { return game.Build(value) }),
-	"demolish":          commandWithFields(func(value demolishJSON) game.Demolish { return game.Demolish(value) }),
-	"place_barricade":   commandWithFields(func(value placeBarricadeJSON) game.PlaceBarricade { return game.PlaceBarricade(value) }),
-	"remove_barricade":  commandWithFields(func(value removeBarricadeJSON) game.RemoveBarricade { return game.RemoveBarricade(value) }),
-	"scout_gate":        commandWithFields(func(value scoutGateJSON) game.ScoutGate { return game.ScoutGate(value) }),
-	"place_map_marker":  commandWithFields(func(value placeMapMarkerJSON) game.PlaceMapMarker { return game.PlaceMapMarker(value) }),
-	"request_support":   commandWithFields(func(value requestSupportJSON) game.RequestSupport { return game.RequestSupport(value) }),
-	"fulfill_energy_request": commandWithFields(func(value fulfillEnergyRequestJSON) game.FulfillEnergyRequest {
+var gameCommandDecoders = map[commandKind]gameCommandDecoder{
+	commandCompleteBriefing: commandWithoutFields(game.CompleteBriefing{}),
+	commandBuild:            commandWithFields(func(value buildJSON) game.Build { return game.Build(value) }),
+	commandDemolish:         commandWithFields(func(value demolishJSON) game.Demolish { return game.Demolish(value) }),
+	commandPlaceBarricade:   commandWithFields(func(value placeBarricadeJSON) game.PlaceBarricade { return game.PlaceBarricade(value) }),
+	commandRemoveBarricade:  commandWithFields(func(value removeBarricadeJSON) game.RemoveBarricade { return game.RemoveBarricade(value) }),
+	commandScoutGate:        commandWithFields(func(value scoutGateJSON) game.ScoutGate { return game.ScoutGate(value) }),
+	commandPlaceMapMarker:   commandWithFields(func(value placeMapMarkerJSON) game.PlaceMapMarker { return game.PlaceMapMarker(value) }),
+	commandRequestSupport:   commandWithFields(func(value requestSupportJSON) game.RequestSupport { return game.RequestSupport(value) }),
+	commandFulfillEnergyRequest: commandWithFields(func(value fulfillEnergyRequestJSON) game.FulfillEnergyRequest {
 		return game.FulfillEnergyRequest(value)
 	}),
-	"refuel_diesel":   commandWithoutFields(game.RefuelDiesel{}),
-	"vote_on_request": commandWithFields(func(value voteOnRequestJSON) game.VoteOnRequest { return game.VoteOnRequest(value) }),
-	"start_night":     commandWithoutFields(game.StartNight{}),
-	"set_paused":      commandWithFields(func(value setPausedJSON) game.SetPaused { return game.SetPaused(value) }),
-	"start_next_day":  commandWithoutFields(game.StartNextDay{}),
-	"voice":           commandWithFields(func(value voiceJSON) game.Voice { return game.Voice(value) }),
+	commandRefuelDiesel:  commandWithoutFields(game.RefuelDiesel{}),
+	commandVoteOnRequest: commandWithFields(func(value voteOnRequestJSON) game.VoteOnRequest { return game.VoteOnRequest(value) }),
+	commandStartNight:    commandWithoutFields(game.StartNight{}),
+	commandSetPaused:     commandWithFields(func(value setPausedJSON) game.SetPaused { return game.SetPaused(value) }),
+	commandStartNextDay:  commandWithoutFields(game.StartNextDay{}),
+	commandVoice:         commandWithFields(func(value voiceJSON) game.Voice { return game.Voice(value) }),
 }
 
 // commandWithFields создаёт декодер, который читает поля JSON и собирает доменную команду.
@@ -119,7 +149,7 @@ func commandWithoutFields(cmd game.Command) gameCommandDecoder {
 //nolint:ireturn // the simulation receives a closed set of command types
 func decodeGameCommandWithKind(data json.RawMessage) (game.Command, string, error) {
 	var envelope struct {
-		Kind string `json:"kind"`
+		Kind commandKind `json:"kind"`
 	}
 	if err := json.Unmarshal(data, &envelope); err != nil {
 		return nil, "", fmt.Errorf("decode game command kind: %w", err)
@@ -129,13 +159,13 @@ func decodeGameCommandWithKind(data json.RawMessage) (game.Command, string, erro
 		return nil, "", fmt.Errorf("%w: %q", errUnknownGameCommand, envelope.Kind)
 	}
 	cmd, err := decode(data)
-	return cmd, envelope.Kind, err
+	return cmd, string(envelope.Kind), err
 }
 
 type buildJSON struct {
-	BuildingType game.BuildingType `json:"building"`
-	X            int               `json:"x"`
-	Y            int               `json:"y"`
+	BuildingType buildings.Type `json:"building"`
+	X            int            `json:"x"`
+	Y            int            `json:"y"`
 }
 
 type demolishJSON struct {
@@ -144,15 +174,15 @@ type demolishJSON struct {
 }
 
 type placeBarricadeJSON struct {
-	Gate game.GateID `json:"gate"`
+	Gate grid.GateID `json:"gate"`
 }
 
 type removeBarricadeJSON struct {
-	Gate game.GateID `json:"gate"`
+	Gate grid.GateID `json:"gate"`
 }
 
 type scoutGateJSON struct {
-	Gate game.GateID `json:"gate"`
+	Gate grid.GateID `json:"gate"`
 }
 
 type placeMapMarkerJSON struct {
