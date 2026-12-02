@@ -65,6 +65,12 @@ func (shift *Shift) visionAt(post game.Post, index int) byte {
 	return mateCell
 }
 
+// seesCell учитывает потерю общего обзора при глушении канала данных.
+func (shift *Shift) seesCell(post game.Post, index int) bool {
+	cell := shift.visionAt(post, index)
+	return cell == ownCell || cell == mateCell
+}
+
 // liveRevuns возвращает живых ревунов.
 func (shift *Shift) liveRevuns() []*enemies.Enemy {
 	revuns := make([]*enemies.Enemy, 0, len(shift.enemies))

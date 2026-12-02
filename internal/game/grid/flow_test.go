@@ -29,7 +29,7 @@ func TestFlowFieldTargets(t *testing.T) {
 	for _, targets := range [][]Cell{{}, {{X: -1, Y: 1}}} {
 		field = ComputeFlowField(nil, targets)
 		for _, cost := range field {
-			require.Equal(t, unreachableCost, cost)
+			require.Equal(t, UnreachableCost, cost)
 		}
 	}
 }

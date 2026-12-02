@@ -3,8 +3,8 @@ package grid
 const (
 	buildingPenalty = 14
 	heapArity       = 2
-	// unreachableCost больше стоимости любого маршрута без повторных посещений, даже через постройки.
-	unreachableCost = Cols*Rows*(1+buildingPenalty) + 1
+	// UnreachableCost больше стоимости любого маршрута без повторных посещений, даже через постройки.
+	UnreachableCost = Cols*Rows*(1+buildingPenalty) + 1
 )
 
 // cardinalOffsets задаёт четыре направления в порядке эталонной симуляции.
@@ -90,7 +90,7 @@ func buildFlowField(hasBuilding func(int) bool, targets []Cell, blocked func(int
 
 	var field FlowField
 	for index := range field {
-		field[index] = unreachableCost
+		field[index] = UnreachableCost
 	}
 
 	queue := seedFlowQueue(&field, targets)

@@ -8,6 +8,12 @@ import (
 	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
+// HitEffect задаёт длительность визуального эффекта попадания.
+type HitEffect time.Duration
+
+// HitByTurret показывает попадание снаряда турели.
+const HitByTurret HitEffect = HitEffect(120 * time.Millisecond)
+
 // Enemy - мутант в мире.
 type Enemy struct {
 	ID   int
@@ -18,8 +24,8 @@ type Enemy struct {
 	X, Y float64 // позиция в клетках
 
 	HP, MaxHP float64
-	Hit       time.Duration
-	Dir       float64 // радианы для отрисовки
+	Hit       time.Duration // оставшееся время вспышки от попадания
+	Dir       float64       // радианы для отрисовки
 
 	howlRemaining time.Duration
 	BreachGate    grid.GateID         // туша ломит баррикаду, пока она стоит

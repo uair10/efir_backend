@@ -82,8 +82,7 @@ func (shift *Shift) snapshotEnemies(viewer game.Post) []game.EnemyView {
 		if enemy.Dead || !grid.InBounds(position.X, position.Y) {
 			continue
 		}
-		cell := shift.visionAt(viewer, grid.CellIndex(position.X, position.Y))
-		if cell == ownCell || cell == mateCell {
+		if shift.seesCell(viewer, grid.CellIndex(position.X, position.Y)) {
 			views = append(views, game.EnemyView{
 				ID: enemy.ID, Type: enemy.Type, X: enemy.X, Y: enemy.Y,
 				HP: enemy.HP, MaxHP: enemy.MaxHP, Dir: enemy.Dir, Hit: enemy.Hit > 0, Gate: enemy.Gate,

@@ -106,6 +106,9 @@ func (shift *Shift) startNight(automatic bool) Update {
 	shift.pendingSpawns = slices.Clone(shift.nightPlan.Spawns)
 	shift.nightMessages = make(map[string]struct{})
 	shift.stats = newNightStats()
+	for _, building := range shift.buildings {
+		building.NightKills = 0
+	}
 	events = append(events, game.RadioEvent{From: game.RadioSystem, Text: fmt.Sprintf(
 		"Ночь %d, 22:00. До рассвета семь часов. Отметок в эфире: %d.", shift.nightNumber, len(shift.pendingSpawns),
 	)})
