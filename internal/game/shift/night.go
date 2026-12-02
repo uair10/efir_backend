@@ -38,13 +38,17 @@ func (shift *Shift) tickNight(remaining time.Duration) Update {
 	if shift.coreHP < coreBefore {
 		update.Events = append(update.Events, game.CoreHitEvent{})
 	}
+	var reports Update
 	switch {
 	case shift.coreHP == 0:
 		shift.phase = game.PhaseEnd
 		shift.pendingSpawns = nil
-		update.PostEvents = shift.reportUpdate().PostEvents
+		reports = shift.reportUpdate()
 	case shift.nightElapsed == nightDuration:
-		update.PostEvents = shift.finishNight().PostEvents
+		reports = shift.finishNight()
+	}
+	for post, events := range reports.PostEvents {
+		update.addPostEvents(post, events...)
 	}
 	return update
 }
@@ -71,7 +75,7 @@ func (shift *Shift) nextNightStep(remaining time.Duration) (dt, spent time.Durat
 	return min(limit, time.Duration(int64(spent)*speed)), spent
 }
 
-// stepCombat продвигает только уже вышедших мутантов, затем удаляет погибших.
+// stepCombat продвигает вышедших мутантов, разрешает стрельбу и удаляет погибших.
 func (shift *Shift) stepCombat(dt time.Duration, update *Update) {
 	for _, building := range shift.buildings {
 		building.Hit = max(0, building.Hit-dt)
@@ -86,6 +90,13 @@ func (shift *Shift) stepCombat(dt time.Duration, update *Update) {
 		if shift.coreHP == 0 {
 			break
 		}
+	}
+	if shift.coreHP > 0 {
+		// После движения и атак могли измениться обзор и глушение.
+		if len(shift.enemies) > 0 {
+			shift.recomputeVision()
+		}
+		shift.stepTurrets(dt, update)
 	}
 	shift.enemies = slices.DeleteFunc(shift.enemies, func(enemy *enemies.Enemy) bool { return enemy.Dead })
 }

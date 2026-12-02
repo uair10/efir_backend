@@ -54,7 +54,16 @@ func (p *Pathfinding) DistanceAvoidingBuildings(from Cell, center Vec2, radius f
 		return 0, false
 	}
 	cost := p.avoidanceField(center, radius)[CellIndex(from.X, from.Y)]
-	return cost, cost != unreachableCost
+	return cost, cost != UnreachableCost
+}
+
+// CostToCore возвращает стоимость клетки по полю путей к ядру.
+// Для клеток вне карты и без маршрута возвращает UnreachableCost.
+func (p *Pathfinding) CostToCore(cell Cell) int {
+	if !InBounds(cell.X, cell.Y) {
+		return UnreachableCost
+	}
+	return p.field(nil)[CellIndex(cell.X, cell.Y)]
 }
 
 // nextFlowStep выбирает соседнюю клетку с минимальной стоимостью пути.
@@ -66,7 +75,7 @@ func nextFlowStep(from Cell, field *FlowField, random func() float64) Cell {
 	// Стоимости целые, а добавка меньше единицы, поэтому она влияет только
 	// на выбор между соседями с одинаковой стоимостью.
 	best := from
-	bestScore := float64(unreachableCost)
+	bestScore := float64(UnreachableCost)
 	for _, offset := range cardinalOffsets {
 		next := Cell{X: from.X + offset.X, Y: from.Y + offset.Y}
 		if !InBounds(next.X, next.Y) {

@@ -57,6 +57,14 @@ type Update struct {
 	PostEvents      map[game.Post][]game.Event
 }
 
+// addPostEvents сохраняет порядок событий для получателя в пределах такта.
+func (update *Update) addPostEvents(post game.Post, events ...game.Event) {
+	if update.PostEvents == nil {
+		update.PostEvents = make(map[game.Post][]game.Event)
+	}
+	update.PostEvents[post] = append(update.PostEvents[post], events...)
+}
+
 // Shift хранит правила и состояние одного экземпляра игры с момента создания лобби.
 // Владелец вызывает методы последовательно и передаёт прошедшее время в Tick.
 type Shift struct {
