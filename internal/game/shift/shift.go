@@ -294,6 +294,8 @@ func (shift *Shift) dispatchCommand(from game.Post, p Participant, cmd game.Comm
 		return shift.placeBuilding(from, cmd.BuildingType, cmd.X, cmd.Y), nil
 	case game.Demolish:
 		return shift.demolishBuilding(from, cmd.X, cmd.Y), nil
+	case game.PlaceBarricade:
+		return shift.placeBarricade(from, cmd.Gate), nil
 	case game.RemoveBarricade:
 		return shift.removeBarricade(from, cmd.Gate), nil
 	case game.PlaceMapMarker:
@@ -302,7 +304,7 @@ func (shift *Shift) dispatchCommand(from game.Post, p Participant, cmd game.Comm
 		return shift.requestSupport(from, cmd.Square), nil
 	case game.FulfillEnergyRequest:
 		return shift.fulfillEnergyRequest(from, cmd.RequestID), nil
-	case game.PlaceBarricade, game.ScoutGate, game.RefuelDiesel, game.VoteOnRequest, game.Voice:
+	case game.ScoutGate, game.RefuelDiesel, game.VoteOnRequest, game.Voice:
 		return Update{}, ErrUnsupportedCommand
 	}
 	return Update{}, ErrUnsupportedCommand

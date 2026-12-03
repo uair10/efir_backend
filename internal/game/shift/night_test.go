@@ -19,7 +19,7 @@ func TestNightBarricadeDivertsAndBreaches(t *testing.T) {
 	t.Parallel()
 	s := startBuildingTestShift(t, game.ModeCoop)
 	applyShiftCommand(t, s, game.PostWest, game.StartNight{})
-	s.barricades[grid.GateW] = &Barricade{Owner: game.PostWest, HP: 30, MaxHP: 30}
+	require.True(t, applyShiftCommand(t, s, game.PostWest, game.PlaceBarricade{Gate: grid.GateW}).SnapshotChanged)
 	s.pendingSpawns = []enemies.Spawn{
 		{At: time.Second, Type: enemies.Shakal, Gate: grid.GateW},
 		{At: time.Second, Type: enemies.Tusha, Gate: grid.GateW},
@@ -29,6 +29,7 @@ func TestNightBarricadeDivertsAndBreaches(t *testing.T) {
 	require.Len(t, s.enemies, 3)
 	assert.Contains(t, grid.NeighboringGates[grid.GateW], s.enemies[0].Gate)
 	assert.Equal(t, grid.GateW, s.enemies[1].Gate)
+	assert.Equal(t, grid.GateW, s.enemies[1].BreachGate)
 	assert.NotEqual(t, s.enemies[1].CurrentCell(), s.enemies[2].CurrentCell())
 	assert.Len(t, spawn.PostEvents[game.PostWest], 1)
 	assert.Empty(t, spawn.PostEvents[game.PostEast])
@@ -36,10 +37,16 @@ func TestNightBarricadeDivertsAndBreaches(t *testing.T) {
 	assert.Equal(t, 1, logsContaining(spawn.Events, "Ворота З: первые отметки"))
 
 	s.Tick(250 * time.Millisecond)
-	assert.InDelta(t, 18, s.Snapshot(game.PostWest).Barricades[0].HP, 1e-9)
-	update := s.Tick(time.Second)
+	assert.InDelta(t, game.BarricadeHP-12, s.Snapshot(game.PostWest).Barricades[0].HP, 1e-9)
+	update := s.Tick(3 * time.Second)
 	assert.Empty(t, s.Snapshot(game.PostWest).Barricades)
 	assert.Equal(t, 1, logsContaining(update.Events, "Туша проломила баррикаду"))
+	cells := grid.GateCells[grid.GateW]
+	cell := cells[len(cells)/2]
+	center := cell.Center()
+	assert.Contains(t, update.Events, game.FXEvent{FX: game.EffectBoom, X: center.X, Y: center.Y})
+	assert.Contains(t, update.Events, game.SoundEvent{Name: game.SoundDestroyed, X: &cell.X})
+	assert.Contains(t, update.Events, game.RadioEvent{From: game.RadioSystem, Text: "Баррикада З проломлена. Ворота открыты."})
 	assert.Empty(t, s.pendingSpawns)
 }
 

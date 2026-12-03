@@ -203,34 +203,3 @@ func (shift *Shift) drainCanister(from game.Post) Update {
 		},
 	}
 }
-
-// removeBarricade убирает свою баррикаду с ворот и возвращает половину
-// стоимости пропорционально остатку прочности.
-func (shift *Shift) removeBarricade(from game.Post, gate grid.GateID) Update {
-	br, ok := shift.barricades[gate]
-	if !ok {
-		return Update{}
-	}
-	if br.Owner != from {
-		return flashReply("Разобрать можно только свою баррикаду.")
-	}
-
-	refund := int(float64(game.BarricadeCost/salvageDivisor) * br.HP / br.MaxHP)
-	delete(shift.barricades, gate)
-	shift.energy[from] += refund
-
-	return Update{
-		SnapshotChanged: true,
-		Reply: []game.Event{game.FlashEvent{
-			Text: fmt.Sprintf("Баррикада %s разобрана, возврат %d ⚡.", grid.Gates[gate].Name, refund),
-		}},
-		Events: []game.Event{
-			game.LogEvent{
-				Night: shift.nightNumber,
-				Time:  shift.timeLabel(),
-				Text:  fmt.Sprintf("Разобрана баррикада, ворота %s открыты.", grid.Gates[gate].Name),
-				Level: game.LogLevelMinor,
-			},
-		},
-	}
-}
