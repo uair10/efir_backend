@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
@@ -16,8 +18,8 @@ import (
 func TestNightTurretPrioritizesPathToCore(t *testing.T) {
 	t.Parallel()
 	s := startBuildingTestShift(t, game.ModeCoop)
-	turret := s.addBuilding(game.PostWest, buildings.Turret, 11, 10)
-	applyShiftCommand(t, s, game.PostWest, game.StartNight{})
+	turret := s.addBuilding(posts.PostWest, buildings.Turret, 11, 10)
+	applyShiftCommand(t, s, posts.PostWest, game.StartNight{})
 	s.pendingSpawns = nil
 	nearTurret := &enemies.Enemy{ID: 1, Type: enemies.Shakal, X: 12.5, Y: 10.5, HP: 24, AtCore: true}
 	nearCore := &enemies.Enemy{ID: 2, Type: enemies.Shakal, X: 13.5, Y: 10.5, HP: 24, AtCore: true}
@@ -29,9 +31,9 @@ func TestNightTurretPrioritizesPathToCore(t *testing.T) {
 	assert.InDelta(t, 24, outOfRange.HP, 0)
 	assert.InDelta(t, 18, nearCore.HP, 0)
 	assert.Equal(t, time.Duration(enemies.HitByTurret), nearCore.Hit)
-	shot := game.ShotEvent{X1: 11.5, Y1: 10.5, X2: 13.5, Y2: 10.5, Post: game.PostWest}
-	assert.Equal(t, []game.Event{shot, game.SoundEvent{Name: game.SoundShot, X: &turret.X, Mine: true}}, update.PostEvents[game.PostWest])
-	assert.Equal(t, []game.Event{shot, game.SoundEvent{Name: game.SoundShot, X: &turret.X}}, update.PostEvents[game.PostEast])
+	shot := game.ShotEvent{X1: 11.5, Y1: 10.5, X2: 13.5, Y2: 10.5, Post: posts.PostWest}
+	assert.Equal(t, []game.Event{shot, game.SoundEvent{Name: game.SoundShot, X: &turret.X, Mine: true}}, update.PostEvents[posts.PostWest])
+	assert.Equal(t, []game.Event{shot, game.SoundEvent{Name: game.SoundShot, X: &turret.X}}, update.PostEvents[posts.PostEast])
 	assert.NotContains(t, update.Events, shot)
 
 	s.Tick(time.Duration(enemies.HitByTurret))
@@ -45,16 +47,16 @@ func TestNightTurretPrioritizesPathToCore(t *testing.T) {
 func TestNightTurretCannotUseJammedMateVision(t *testing.T) {
 	t.Parallel()
 	s := startBuildingTestShift(t, game.ModeCoop)
-	s.addBuilding(game.PostWest, buildings.Turret, 8, 5)
-	s.addBuilding(game.PostEast, buildings.Radar, 2, 5)
-	applyShiftCommand(t, s, game.PostWest, game.StartNight{})
+	s.addBuilding(posts.PostWest, buildings.Turret, 8, 5)
+	s.addBuilding(posts.PostEast, buildings.Radar, 2, 5)
+	applyShiftCommand(t, s, posts.PostWest, game.StartNight{})
 	s.pendingSpawns = nil
 	target := &enemies.Enemy{ID: 1, Type: enemies.Shakal, X: 6.5, Y: 5.5, HP: 24, AtCore: true}
 	revun := &enemies.Enemy{ID: 2, Type: enemies.Revun, X: 25.5, Y: 15.5, HP: 30, AtCore: true}
 	s.enemies = []*enemies.Enemy{target, revun}
 
 	update := s.Tick(combatStep)
-	west, east := s.Snapshot(game.PostWest), s.Snapshot(game.PostEast)
+	west, east := s.Snapshot(posts.PostWest), s.Snapshot(posts.PostEast)
 	require.True(t, west.ChannelJammed)
 	isTarget := func(enemy game.EnemyView) bool { return enemy.ID == target.ID }
 	require.False(t, slices.ContainsFunc(west.Enemies, isTarget))
@@ -66,10 +68,10 @@ func TestNightTurretCannotUseJammedMateVision(t *testing.T) {
 func TestNightTurretKillLastRevunLeavesTwentySecondsOfNoise(t *testing.T) {
 	t.Parallel()
 	s := startBuildingTestShift(t, game.ModeCoop)
-	turret := s.addBuilding(game.PostWest, buildings.Turret, 8, 5)
+	turret := s.addBuilding(posts.PostWest, buildings.Turret, 8, 5)
 	// Цель видна своему радару, но находится вне радиуса его глушения.
-	s.addBuilding(game.PostWest, buildings.Radar, 1, 5)
-	applyShiftCommand(t, s, game.PostWest, game.StartNight{})
+	s.addBuilding(posts.PostWest, buildings.Radar, 1, 5)
+	applyShiftCommand(t, s, posts.PostWest, game.StartNight{})
 	s.pendingSpawns = nil
 	s.enemies = []*enemies.Enemy{{Type: enemies.Revun, X: 6.5, Y: 5.5, HP: 6, AtCore: true}}
 
@@ -77,21 +79,21 @@ func TestNightTurretKillLastRevunLeavesTwentySecondsOfNoise(t *testing.T) {
 	assert.Empty(t, s.enemies)
 	assert.Equal(t, 1, turret.Kills)
 	assert.Equal(t, 1, turret.NightKills)
-	assert.Equal(t, 1, s.stats.Kills[game.PostWest])
-	assert.Zero(t, s.stats.Kills[game.PostEast])
+	assert.Equal(t, 1, s.stats.Kills[posts.PostWest])
+	assert.Zero(t, s.stats.Kills[posts.PostEast])
 	assert.Contains(t, update.Events, game.RadioEvent{From: game.RadioSystem, Text: "Ревун уничтожен. Вой стих."})
 	assert.Equal(t, []game.Event{
-		game.ShotEvent{X1: 8.5, Y1: 5.5, X2: 6.5, Y2: 5.5, Post: game.PostWest},
+		game.ShotEvent{X1: 8.5, Y1: 5.5, X2: 6.5, Y2: 5.5, Post: posts.PostWest},
 		game.SoundEvent{Name: game.SoundShot, X: &turret.X, Mine: true},
-	}, update.PostEvents[game.PostWest])
-	assert.Empty(t, update.PostEvents[game.PostEast])
+	}, update.PostEvents[posts.PostWest])
+	assert.Empty(t, update.PostEvents[posts.PostEast])
 
 	s.Tick(5*time.Second - time.Nanosecond)
-	view := s.Snapshot(game.PostWest)
+	view := s.Snapshot(posts.PostWest)
 	assert.True(t, view.EtherNoise)
 	assert.True(t, view.ChannelJammed)
 	s.Tick(time.Nanosecond)
-	view = s.Snapshot(game.PostWest)
+	view = s.Snapshot(posts.PostWest)
 	assert.False(t, view.EtherNoise)
 	assert.False(t, view.ChannelJammed)
 }

@@ -8,18 +8,19 @@ import (
 
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // Barricade - временное укрепление на воротах, ставится игроком.
 type Barricade struct {
-	Owner game.Post     // кто поставил (один на игрока, переезжает между воротами)
+	Owner posts.Post    // кто поставил (один на игрока, переезжает между воротами)
 	HP    float64       // текущая прочность
 	MaxHP float64       // максимальная прочность
 	Hit   time.Duration // таймер вспышки для клиента
 }
 
 // placeBarricade чинит укрепление на выбранных воротах или ставит новое.
-func (shift *Shift) placeBarricade(post game.Post, gate grid.GateID) Update {
+func (shift *Shift) placeBarricade(post posts.Post, gate grid.GateID) Update {
 	if shift.phase != game.PhaseDay && shift.phase != game.PhaseNight {
 		return Update{}
 	}
@@ -63,7 +64,7 @@ func (shift *Shift) placeBarricade(post game.Post, gate grid.GateID) Update {
 }
 
 // repairBarricade списывает энергию у ремонтирующего поста, сохраняя владельца.
-func (shift *Shift) repairBarricade(post game.Post, gate grid.GateID, barricade *Barricade) Update {
+func (shift *Shift) repairBarricade(post posts.Post, gate grid.GateID, barricade *Barricade) Update {
 	name := grid.Gates[gate].Name
 	cost := int(math.Ceil(game.BarricadeCost * (barricade.MaxHP - barricade.HP) / barricade.MaxHP))
 	if cost == 0 {
@@ -92,7 +93,7 @@ func barricadeBuildSound(gate grid.GateID) game.SoundEvent {
 
 // removeBarricade убирает свою баррикаду с ворот и возвращает половину
 // стоимости пропорционально остатку прочности.
-func (shift *Shift) removeBarricade(from game.Post, gate grid.GateID) Update {
+func (shift *Shift) removeBarricade(from posts.Post, gate grid.GateID) Update {
 	br := shift.barricades[gate]
 	if br == nil || (shift.phase != game.PhaseDay && shift.phase != game.PhaseNight) {
 		return Update{}

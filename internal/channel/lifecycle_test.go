@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 )
 
@@ -28,7 +30,7 @@ func TestLifecycle_ReconnectGrace(t *testing.T) {
 
 		p.guestConn.Disconnect()
 		synctest.Wait()
-		east := lastLobby(t, p.hostSock).Players[game.PostEast]
+		east := lastLobby(t, p.hostSock).Players[posts2.PostEast]
 		require.NotNil(t, east)
 		assert.False(t, east.Connected)
 
@@ -39,10 +41,10 @@ func TestLifecycle_ReconnectGrace(t *testing.T) {
 		guestSock := newFakeSocket()
 		guestConn := mustConnect(t, p.ch, p.guest, guestSock)
 		lobby := nextLobby(t, guestSock).Lobby
-		require.Equal(t, game.PostEast, lobby.You)
-		require.NotNil(t, lobby.Players[game.PostEast])
-		assert.True(t, lobby.Players[game.PostEast].Connected)
-		east = lastLobby(t, p.hostSock).Players[game.PostEast]
+		require.Equal(t, posts2.PostEast, lobby.You)
+		require.NotNil(t, lobby.Players[posts2.PostEast])
+		assert.True(t, lobby.Players[posts2.PostEast].Connected)
+		east = lastLobby(t, p.hostSock).Players[posts2.PostEast]
 		require.NotNil(t, east)
 		assert.True(t, east.Connected)
 
@@ -63,7 +65,7 @@ func TestLifecycle_ReconnectGrace(t *testing.T) {
 		require.False(t, ok, "старый токен перестаёт действовать")
 		_, err = p.ch.Connect(t.Context(), p.guest, newFakeSocket())
 		require.ErrorIs(t, err, ErrUnauthorized)
-		assert.Nil(t, lastLobby(t, p.hostSock).Players[game.PostEast])
+		assert.Nil(t, lastLobby(t, p.hostSock).Players[posts2.PostEast])
 		_, err = p.ch.Join(t.Context())
 		require.NoError(t, err, "пост доступен новому гостю")
 	})
@@ -82,11 +84,11 @@ func TestLifecycle_HostGraceExpires(t *testing.T) {
 		p.hostConn.Disconnect()
 		synctest.Wait()
 		lobby := lastLobby(t, p.guestSock)
-		require.NotNil(t, lobby.Players[game.PostWest])
-		assert.False(t, lobby.Players[game.PostWest].Connected)
+		require.NotNil(t, lobby.Players[posts2.PostWest])
+		assert.False(t, lobby.Players[posts2.PostWest].Connected)
 		advance(grace + defaultTick)
 
-		assert.Nil(t, lastLobby(t, p.guestSock).Players[game.PostWest])
+		assert.Nil(t, lastLobby(t, p.guestSock).Players[posts2.PostWest])
 		_, ok := p.ch.PostOf(p.host)
 		assert.False(t, ok)
 		_, err := r.ByID(p.ch.ID())
@@ -174,8 +176,8 @@ func TestLifecycle_ShiftReconnectAndExpiry(t *testing.T) {
 
 		lobby := nextLobby(t, guestSock).Lobby
 		require.Equal(t, game.PhaseBriefing, lobby.Phase)
-		require.NotNil(t, lobby.Players[game.PostEast])
-		assert.True(t, lobby.Players[game.PostEast].Connected)
+		require.NotNil(t, lobby.Players[posts2.PostEast])
+		assert.True(t, lobby.Players[posts2.PostEast].Connected)
 
 		snapshot := lastLifecycleSnapshot(drain(guestSock))
 		require.NotNil(t, snapshot, "возврат в смену сразу отдаёт снимок")

@@ -4,12 +4,13 @@ import (
 	"time"
 
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // RadioOpts задаёт уровень и адресата реплики.
 type RadioOpts struct {
 	Level    game.LogLevel
-	Receiver *game.Post // nil - всем
+	Receiver *posts.Post // nil - всем
 	NoLog    bool
 }
 
@@ -19,16 +20,16 @@ type QueuedRadioMessage struct {
 	From     game.RadioFrom
 	Text     string
 	Level    game.LogLevel
-	Receiver *game.Post // nil - всем
+	Receiver *posts.Post // nil - всем
 	NoLog    bool
 }
 
 // sayPost - реплика от имени поста (игрока).
-func (shift *Shift) sayPost(post game.Post, text string, delay time.Duration, opts RadioOpts) {
+func (shift *Shift) sayPost(post posts.Post, text string, delay time.Duration, opts RadioOpts) {
 	switch post {
-	case game.PostWest:
+	case posts.PostWest:
 		shift.queueRadioMessage(game.RadioWest, text, delay, opts)
-	case game.PostEast:
+	case posts.PostEast:
 		shift.queueRadioMessage(game.RadioEast, text, delay, opts)
 	}
 }
@@ -48,12 +49,12 @@ func (shift *Shift) queueRadioMessage(from game.RadioFrom, text string, delay ti
 
 // flushRadio доставляет созревшие реплики и возвращает их.
 // Общие реплики идут в Events, приватные (Receiver != nil) - в PostEvents.
-func (shift *Shift) flushRadio() ([]game.Event, map[game.Post][]game.Event) {
+func (shift *Shift) flushRadio() ([]game.Event, map[posts.Post][]game.Event) {
 	if len(shift.queuedRadioMessages) == 0 {
 		return nil, nil
 	}
 	var events []game.Event
-	var perPost map[game.Post][]game.Event
+	var perPost map[posts.Post][]game.Event
 	due := shift.queuedRadioMessages[:0]
 	for _, msg := range shift.queuedRadioMessages {
 		if msg.At > shift.gameTime {
@@ -63,7 +64,7 @@ func (shift *Shift) flushRadio() ([]game.Event, map[game.Post][]game.Event) {
 		ev := game.RadioEvent{From: msg.From, Text: msg.Text, Level: msg.Level}
 		if msg.Receiver != nil {
 			if perPost == nil {
-				perPost = make(map[game.Post][]game.Event)
+				perPost = make(map[posts.Post][]game.Event)
 			}
 			perPost[*msg.Receiver] = append(perPost[*msg.Receiver], ev)
 		} else {
@@ -80,7 +81,7 @@ func (shift *Shift) appendRadio(update *Update) {
 	update.Events = append(update.Events, events...)
 	if len(perPost) > 0 {
 		if update.PostEvents == nil {
-			update.PostEvents = make(map[game.Post][]game.Event, len(perPost))
+			update.PostEvents = make(map[posts.Post][]game.Event, len(perPost))
 		}
 		for post, evs := range perPost {
 			update.PostEvents[post] = append(update.PostEvents[post], evs...)

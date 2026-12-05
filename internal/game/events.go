@@ -6,6 +6,7 @@ import (
 
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 var errUnknownEventValue = errors.New("unknown event value")
@@ -130,7 +131,7 @@ func (RadioEvent) isEvent() {}
 
 // VoiceEvent - голосовое сообщение напарника.
 type VoiceEvent struct {
-	From    Post
+	From    posts.Post
 	Seconds int
 	Garbled bool
 }
@@ -162,7 +163,7 @@ type ShotEvent struct {
 	Y1   float64
 	X2   float64
 	Y2   float64
-	Post Post
+	Post posts.Post
 }
 
 func (ShotEvent) isEvent() {}

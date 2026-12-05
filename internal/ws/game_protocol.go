@@ -10,6 +10,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 //nolint:tagliatelle // the WebSocket contract uses camelCase fields
@@ -34,7 +35,7 @@ type gameSnapshotJSON struct {
 	EtherNoise          bool                          `json:"etherNoise"`
 	ChannelJammed       bool                          `json:"channelJammed"`
 	CoreJammed          bool                          `json:"coreJammed"`
-	Briefed             []game.Post                   `json:"briefed"`
+	Briefed             []posts.Post                  `json:"briefed"`
 	Visibility          string                        `json:"visibility"`
 	Buildings           []buildingViewJSON            `json:"buildings"`
 	Enemies             []enemyViewJSON               `json:"enemies"`
@@ -52,7 +53,7 @@ type buildingViewJSON struct {
 	Type   buildings.Type `json:"type"`
 	X      int            `json:"x"`
 	Y      int            `json:"y"`
-	Post   game.Post      `json:"post"`
+	Post   posts.Post     `json:"post"`
 	HP     float64        `json:"hp"`
 	MaxHP  float64        `json:"maxHp"`
 	Angle  float64        `json:"angle"`
@@ -77,34 +78,34 @@ type enemyViewJSON struct {
 //nolint:tagliatelle // the WebSocket contract uses camelCase fields
 type barricadeViewJSON struct {
 	Gate  grid.GateID `json:"gate"`
-	Owner game.Post   `json:"owner"`
+	Owner posts.Post  `json:"owner"`
 	HP    float64     `json:"hp"`
 	MaxHP float64     `json:"maxHp"`
 	Hit   bool        `json:"hit"`
 }
 
 type gateIntelJSON struct {
-	Lost     bool  `json:"lost"`
-	Estimate *int  `json:"estimate,omitempty"`
-	Main     *bool `json:"main,omitempty"`
+	DroneLost       bool  `json:"drone_lost"`
+	EstimateEnemies *int  `json:"estimate_enemies,omitempty"`
+	MainAttack      *bool `json:"main_attack,omitempty"`
 }
 
 type droneViewJSON struct {
 	Gate     grid.GateID `json:"gate"`
-	By       game.Post   `json:"by"`
+	By       posts.Post  `json:"by"`
 	Progress float64     `json:"progress"`
 }
 
 type pingViewJSON struct {
-	X    float64   `json:"x"`
-	Y    float64   `json:"y"`
-	From game.Post `json:"from"`
-	Left float64   `json:"left"`
+	X    float64    `json:"x"`
+	Y    float64    `json:"y"`
+	From posts.Post `json:"from"`
+	Left float64    `json:"left"`
 }
 
 type squarePingViewJSON struct {
-	Square string    `json:"square"`
-	From   game.Post `json:"from"`
+	Square string     `json:"square"`
+	From   posts.Post `json:"from"`
 }
 
 type shaftViewJSON struct {
@@ -184,10 +185,10 @@ type radioEventJSON struct {
 }
 
 type voiceEventJSON struct {
-	Kind    eventKind `json:"kind"`
-	From    game.Post `json:"from"`
-	Seconds int       `json:"seconds"`
-	Garbled bool      `json:"garbled"`
+	Kind    eventKind  `json:"kind"`
+	From    posts.Post `json:"from"`
+	Seconds int        `json:"seconds"`
+	Garbled bool       `json:"garbled"`
 }
 
 type logEventJSON struct {
@@ -206,12 +207,12 @@ type soundEventJSON struct {
 }
 
 type shotEventJSON struct {
-	Kind eventKind `json:"kind"`
-	X1   float64   `json:"x1"`
-	Y1   float64   `json:"y1"`
-	X2   float64   `json:"x2"`
-	Y2   float64   `json:"y2"`
-	Post game.Post `json:"post"`
+	Kind eventKind  `json:"kind"`
+	X1   float64    `json:"x1"`
+	Y1   float64    `json:"y1"`
+	X2   float64    `json:"x2"`
+	Y2   float64    `json:"y2"`
+	Post posts.Post `json:"post"`
 }
 
 type fxEventJSON struct {
@@ -273,10 +274,10 @@ func marshalPayload(payload any) ([]byte, error) {
 func snapshotJSON(snapshot game.Snapshot) gameSnapshotJSON {
 	intel := make(map[grid.GateID]gateIntelJSON, len(snapshot.GateIntel))
 	for gate, info := range snapshot.GateIntel {
-		entry := gateIntelJSON{Lost: info.Lost}
-		if !info.Lost {
-			entry.Estimate = new(info.Estimate)
-			entry.Main = new(info.Main)
+		entry := gateIntelJSON{DroneLost: info.DroneLost}
+		if !info.DroneLost {
+			entry.EstimateEnemies = new(info.EstimateEnemies)
+			entry.MainAttack = new(info.MainAttack)
 		}
 		intel[gate] = entry
 	}
@@ -301,7 +302,7 @@ func snapshotJSON(snapshot game.Snapshot) gameSnapshotJSON {
 		EtherNoise:          snapshot.EtherNoise,
 		ChannelJammed:       snapshot.ChannelJammed,
 		CoreJammed:          snapshot.CoreJammed,
-		Briefed:             append([]game.Post{}, snapshot.Briefed...),
+		Briefed:             append([]posts.Post{}, snapshot.Briefed...),
 		Visibility:          snapshot.Visibility,
 		Buildings:           mapSlice(snapshot.Buildings, func(value game.BuildingView) buildingViewJSON { return buildingViewJSON(value) }),
 		Enemies:             mapSlice(snapshot.Enemies, func(value game.EnemyView) enemyViewJSON { return enemyViewJSON(value) }),

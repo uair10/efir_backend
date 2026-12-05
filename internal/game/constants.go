@@ -2,17 +2,8 @@ package game
 
 import "github.com/uair10/efir_backend/internal/game/posts"
 
-// Post - пост участника в игровом контракте.
-type Post = posts.ID
-
-// Посты канала.
-const (
-	PostWest = posts.West
-	PostEast = posts.East
-)
-
 // Host - пост хоста.
-const Host = PostWest
+const Host = posts.PostWest
 
 // Mode - режим игры.
 type Mode string
@@ -58,11 +49,3 @@ const (
 	LogLevelHead  LogLevel = "head"
 	LogLevelSum   LogLevel = "sum"
 )
-
-// OtherPost - противоположный пост.
-func OtherPost(p Post) Post {
-	if p == PostWest {
-		return PostEast
-	}
-	return PostWest
-}

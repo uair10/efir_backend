@@ -6,6 +6,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 const salvageDivisor = 2
@@ -14,18 +15,18 @@ const salvageDivisor = 2
 func (shift *Shift) initBuildings() {
 	shift.buildings = make(map[int]*buildings.Building, len(EastStartBuildings)+len(buildings.DieselPos))
 	shift.barricades = make(map[grid.GateID]*Barricade)
-	shift.fuelTank = make(map[game.Post]int)
+	shift.fuelTank = make(map[posts.Post]int)
 	for _, placement := range EastStartBuildings {
-		shift.addBuilding(game.PostEast, placement.Type, placement.X, placement.Y)
+		shift.addBuilding(posts.PostEast, placement.Type, placement.X, placement.Y)
 	}
-	for _, post := range []game.Post{game.PostWest, game.PostEast} {
+	for _, post := range []posts.Post{posts.PostWest, posts.PostEast} {
 		cell := buildings.DieselPos[post]
 		shift.addBuilding(post, buildings.Diesel, cell.X, cell.Y)
 	}
 }
 
 // addBuilding размещает уже допущенную или стартовую постройку и инвалидирует поле путей.
-func (shift *Shift) addBuilding(post game.Post, buildingType buildings.Type, x, y int) *buildings.Building {
+func (shift *Shift) addBuilding(post posts.Post, buildingType buildings.Type, x, y int) *buildings.Building {
 	building := buildings.New(buildingType, x, y, post)
 	shift.buildings[building.Cell()] = building
 	shift.pathfinding.SetBuilding(grid.Cell{X: building.X, Y: building.Y}, true)
@@ -33,7 +34,7 @@ func (shift *Shift) addBuilding(post game.Post, buildingType buildings.Type, x, 
 }
 
 // buildRefusal возвращает текст flash для первой причины отказа в порядке проверок размещения.
-func (shift *Shift) buildRefusal(post game.Post, buildingType buildings.Type, x, y int) string {
+func (shift *Shift) buildRefusal(post posts.Post, buildingType buildings.Type, x, y int) string {
 	if !isInteriorCell(x, y) {
 		return "На краю карты строить нельзя: там ворота."
 	}
@@ -78,7 +79,7 @@ func isInteriorCell(x, y int) bool {
 }
 
 // placeBuilding размещает постройку на карте.
-func (shift *Shift) placeBuilding(post game.Post, buildingType buildings.Type, posX, posY int) Update {
+func (shift *Shift) placeBuilding(post posts.Post, buildingType buildings.Type, posX, posY int) Update {
 	if shift.phase != game.PhaseDay && shift.phase != game.PhaseNight {
 		return Update{}
 	}
@@ -110,7 +111,7 @@ func (shift *Shift) buildPlacedUpdate(building buildings.Building) Update {
 	return Update{
 		SnapshotChanged: true,
 		Events:          []game.Event{game.BuildPlacedEvent{Building: building}},
-		PostEvents:      map[game.Post][]game.Event{post: {ownLog}, game.OtherPost(post): {mateLog}},
+		PostEvents:      map[posts.Post][]game.Event{post: {ownLog}, posts.OtherPost(post): {mateLog}},
 	}
 }
 
@@ -125,7 +126,7 @@ func (shift *Shift) buildingAt(x, y int) *buildings.Building {
 
 // demolishBuilding разбирает свою постройку и возвращает половину стоимости.
 // Дизель не разбирается: "разобрать" его = слить канистру на склад.
-func (shift *Shift) demolishBuilding(post game.Post, posX, posY int) Update {
+func (shift *Shift) demolishBuilding(post posts.Post, posX, posY int) Update {
 	if shift.phase != game.PhaseDay && shift.phase != game.PhaseNight {
 		return Update{}
 	}
@@ -174,7 +175,7 @@ func (shift *Shift) removeBuilding(b *buildings.Building) {
 
 // drainCanister снимает одну канистру из бака дизеля обратно на склад.
 // "Разобрать" дизель нельзя - только слить топливо.
-func (shift *Shift) drainCanister(from game.Post) Update {
+func (shift *Shift) drainCanister(from posts.Post) Update {
 	if shift.phase != game.PhaseDay {
 		return flashReply("Ночью топливо из бака не слить.")
 	}

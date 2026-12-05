@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/uair10/efir_backend/internal/game"
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
 	"github.com/uair10/efir_backend/internal/game/shift"
 	"github.com/uair10/efir_backend/internal/infrastructure/logging"
 )
@@ -19,12 +20,12 @@ type channelActor struct {
 	code   Code
 	log    *slog.Logger
 	shift  *shift.Shift
-	tokens map[game.Post]Token
-	conns  map[game.Post]*Connection
+	tokens map[posts2.Post]Token
+	conns  map[posts2.Post]*Connection
 
 	reconnectGrace time.Duration
 	lobbyIdleTTL   time.Duration
-	reconnectUntil map[game.Post]time.Time
+	reconnectUntil map[posts2.Post]time.Time
 	idleSince      time.Time
 }
 
@@ -42,11 +43,11 @@ func newChannelActor(code Code, mode game.Mode, log *slog.Logger) (*channelActor
 		code:           code,
 		log:            log,
 		shift:          shift.NewWithRandom(mode, random.Float64),
-		tokens:         map[game.Post]Token{game.PostWest: tok},
-		conns:          make(map[game.Post]*Connection, postsPerChannel),
+		tokens:         map[posts2.Post]Token{posts2.PostWest: tok},
+		conns:          make(map[posts2.Post]*Connection, postsPerChannel),
 		reconnectGrace: defaultReconnectGrace,
 		lobbyIdleTTL:   defaultLobbyIdleTTL,
-		reconnectUntil: make(map[game.Post]time.Time, postsPerChannel),
+		reconnectUntil: make(map[posts2.Post]time.Time, postsPerChannel),
 		idleSince:      time.Now(),
 	}, tok, nil
 }
@@ -89,8 +90,8 @@ func (actor *channelActor) join(log *slog.Logger) (Token, error) {
 	if err != nil {
 		return Token{}, fmt.Errorf("channel: join: %w", err)
 	}
-	actor.tokens[game.PostEast] = tok
-	log.Info("guest joined", logging.Post(game.PostEast), slog.String("callsign", cs.String()))
+	actor.tokens[posts2.PostEast] = tok
+	log.Info("guest joined", logging.Post(posts2.PostEast), slog.String("callsign", cs.String()))
 	actor.broadcastLobby()
 	return tok, nil
 }
@@ -137,7 +138,7 @@ func (actor *channelActor) disconnect(conn *Connection, graceful bool) bool {
 	before := actor.shift.Phase()
 	actor.shift.SetConnected(conn.post, false)
 	if graceful {
-		if conn.post == game.PostWest {
+		if conn.post == posts2.PostWest {
 			return true
 		}
 		delete(actor.tokens, conn.post)
@@ -261,8 +262,8 @@ func (actor *channelActor) broadcastLobby() {
 }
 
 // lobbyFor собирает лобби глазами поста you.
-func (actor *channelActor) lobbyFor(you game.Post) LobbyMessage {
-	players := make(map[game.Post]*LobbyPlayer, postsPerChannel)
+func (actor *channelActor) lobbyFor(you posts2.Post) LobbyMessage {
+	players := make(map[posts2.Post]*LobbyPlayer, postsPerChannel)
 	for _, post := range posts {
 		p, occupied := actor.shift.Participant(post)
 		if !occupied {
@@ -291,7 +292,7 @@ func (actor *channelActor) lobbyFor(you game.Post) LobbyMessage {
 }
 
 // playerAt - игрок на посту или nil.
-func (actor *channelActor) playerAt(post game.Post) *Player {
+func (actor *channelActor) playerAt(post posts2.Post) *Player {
 	p, ok := actor.shift.Participant(post)
 	if !ok {
 		return nil
@@ -300,7 +301,7 @@ func (actor *channelActor) playerAt(post game.Post) *Player {
 }
 
 // postOf ищет пост по токену. Боту токен не выдаётся.
-func (actor *channelActor) postOf(tok Token) (game.Post, bool) {
+func (actor *channelActor) postOf(tok Token) (posts2.Post, bool) {
 	for _, post := range posts {
 		if actor.tokens[post].Equal(tok) {
 			return post, true

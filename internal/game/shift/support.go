@@ -6,6 +6,7 @@ import (
 
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // flashReply - приватная подсказка только отправителю команды.
@@ -33,7 +34,7 @@ func (shift *Shift) requireDataChannel(message string) (Update, bool) {
 
 // placeMapMarker ставит метку на карте. Метка живёт pingsLife секунд,
 // видна обоим и передаётся по каналу данных.
-func (shift *Shift) placeMapMarker(from game.Post, x, y float64) Update {
+func (shift *Shift) placeMapMarker(from posts.Post, x, y float64) Update {
 	if !(x >= 0 && x < grid.Cols && y >= 0 && y < grid.Rows) {
 		return Update{}
 	}
@@ -57,7 +58,7 @@ func (shift *Shift) placeMapMarker(from game.Post, x, y float64) Update {
 
 // requestSupport подсвечивает квадрат "нужна помощь". Живёт 8 секунд,
 // видна обоим, передаётся по каналу данных.
-func (shift *Shift) requestSupport(from game.Post, square string) Update {
+func (shift *Shift) requestSupport(from posts.Post, square string) Update {
 	if !grid.IsSquareName(square) {
 		return Update{}
 	}
@@ -80,7 +81,7 @@ func (shift *Shift) requestSupport(from game.Post, square string) Update {
 
 // fulfillEnergyRequest передаёт энергию по адресной просьбе.
 // Просьба адресована конкретному посту (r.To == from), её ID пришёл от клиента.
-func (shift *Shift) fulfillEnergyRequest(from game.Post, requestID int) Update {
+func (shift *Shift) fulfillEnergyRequest(from posts.Post, requestID int) Update {
 	idx := -1
 	for i, r := range shift.energyRequests {
 		if r.ID == requestID && r.To == from {

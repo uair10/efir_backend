@@ -6,6 +6,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // InitialCoreHP - прочность ядра в процентах в начале смены.
@@ -34,7 +35,7 @@ type Snapshot struct {
 	EtherNoise          bool         // Помехи Фона в рации.
 	ChannelJammed       bool         // Канал данных заглушён.
 	CoreJammed          bool         // Радар ядра ослеплён ревуном.
-	Briefed             []Post       // Посты, подтвердившие инструктаж.
+	Briefed             []posts.Post // Посты, подтвердившие инструктаж.
 	Visibility          string       // grid.Cols*grid.Rows клеток по строкам: 0 — скрыта, 1 — свой радар, 2 — радар напарника.
 	Buildings           []BuildingView
 	Enemies             []EnemyView // Только видимые этому игроку.
@@ -52,7 +53,7 @@ type BuildingView struct {
 	Type   buildings.Type
 	X      int
 	Y      int
-	Post   Post
+	Post   posts.Post
 	HP     float64
 	MaxHP  float64
 	Angle  float64 // Куда смотрит ствол турели, радианы.
@@ -77,7 +78,7 @@ type EnemyView struct {
 // BarricadeView - баррикада у ворот.
 type BarricadeView struct {
 	Gate  grid.GateID
-	Owner Post // Кто поставил; ворота могут быть на чужой стороне.
+	Owner posts.Post // Кто поставил; ворота могут быть на чужой стороне.
 	HP    float64
 	MaxHP float64
 	Hit   bool
@@ -86,15 +87,15 @@ type BarricadeView struct {
 // GateIntel - что известно о воротах после разведки.
 // При потере дрона оценка и направление удара неизвестны.
 type GateIntel struct {
-	Lost     bool
-	Estimate int  // Оценка числа отметок с погрешностью дрона.
-	Main     bool // Основной удар идёт через эти ворота.
+	DroneLost       bool
+	EstimateEnemies int  // Оценка числа отметок с погрешностью дрона.
+	MainAttack      bool // Основной удар идёт через эти ворота.
 }
 
 // DroneView - разведывательный дрон на карте.
 type DroneView struct {
 	Gate     grid.GateID
-	By       Post
+	By       posts.Post
 	Progress float64 // 0..1: достигает ворот на 0.5, возвращается на 1.
 }
 
@@ -102,14 +103,14 @@ type DroneView struct {
 type PingView struct {
 	X    float64
 	Y    float64
-	From Post
+	From posts.Post
 	Left float64 // 0..1: сколько осталось жить метке.
 }
 
 // SquarePingView - метка на квадрате карты.
 type SquarePingView struct {
 	Square string
-	From   Post
+	From   posts.Post
 }
 
 // ShaftView - шахта лаборатории: клетка, которую просят прикрыть.
@@ -144,14 +145,14 @@ type CardView struct {
 // EnergyRequest - просьба бота-напарника подкинуть энергии.
 type EnergyRequest struct {
 	ID   int
-	From Post           // кто просит (адресат запроса)
-	To   Post           // кому адресовано: этот пост должен оплатить
+	From posts.Post     // кто просит (адресат запроса)
+	To   posts.Post     // кому адресовано: этот пост должен оплатить
 	Type buildings.Type // что хотят построить (для UI)
 	Cost int
 }
 
 // BriefingSnapshot возвращает снапшот игры на этапе брифинга.
-func BriefingSnapshot(viewer Post, mode Mode, paused bool) Snapshot {
+func BriefingSnapshot(viewer posts.Post, mode Mode, paused bool) Snapshot {
 	return Snapshot{
 		Phase:               PhaseBriefing,
 		Night:               1,
@@ -159,7 +160,7 @@ func BriefingSnapshot(viewer Post, mode Mode, paused bool) Snapshot {
 		CanPause:            mode == ModeSolo,
 		DaySecondsRemaining: FirstDaySeconds,
 		Energy:              StartEnergy[viewer],
-		MateEnergy:          StartEnergy[OtherPost(viewer)],
+		MateEnergy:          StartEnergy[posts.OtherPost(viewer)],
 		FuelStock:           FuelStock,
 		CoreHP:              InitialCoreHP,
 		Visibility:          strings.Repeat("0", grid.Cols*grid.Rows),

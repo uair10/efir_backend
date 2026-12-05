@@ -6,16 +6,18 @@ import (
 
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // Snapshot возвращает снимок начавшейся смены для данного поста.
-func (shift *Shift) Snapshot(viewer game.Post) game.Snapshot {
+func (shift *Shift) Snapshot(viewer posts.Post) game.Snapshot {
 	if !shift.Started() {
 		view := game.BriefingSnapshot(viewer, shift.mode, shift.paused)
 		view.Phase = shift.phase
 		return view
 	}
-	mate := game.OtherPost(viewer)
+	mate := posts.OtherPost(viewer)
+	_, scoutedToday := shift.drones[viewer]
 	view := game.Snapshot{
 		Phase:               shift.phase,
 		Night:               shift.nightNumber,
@@ -37,6 +39,9 @@ func (shift *Shift) Snapshot(viewer game.Post) game.Snapshot {
 		Visibility:          shift.snapshotVisibility(viewer),
 		Buildings:           shift.snapshotBuildings(),
 		Enemies:             shift.snapshotEnemies(viewer),
+		GateIntel:           shift.snapshotGateIntel(viewer),
+		ScoutedToday:        scoutedToday,
+		Drones:              shift.snapshotDrones(),
 	}
 	if shift.phase == game.PhaseDay {
 		view.EarlyBonus = shift.earlyBonus()
@@ -46,7 +51,7 @@ func (shift *Shift) Snapshot(viewer game.Post) game.Snapshot {
 }
 
 // snapshotVisibility кодирует обзор поста по строкам и скрывает клетки за заглушённым каналом.
-func (shift *Shift) snapshotVisibility(viewer game.Post) string {
+func (shift *Shift) snapshotVisibility(viewer posts.Post) string {
 	var vision strings.Builder
 	vision.Grow(grid.Cols * grid.Rows)
 	for index := range grid.Cols * grid.Rows {
@@ -74,8 +79,43 @@ func (shift *Shift) snapshotBuildings() []game.BuildingView {
 	return views
 }
 
+// snapshotGateIntel включает чужие результаты только при рабочем канале данных.
+func (shift *Shift) snapshotGateIntel(viewer posts.Post) map[grid.GateID]game.GateIntel {
+	views := make(map[grid.GateID]game.GateIntel)
+	for _, gate := range grid.GateIDs {
+		intel, ok := shift.intel[gate]
+		// Чужая разведка приходит по каналу данных: при глушении видна только своя
+		if !ok || intel.post != viewer && shift.channelJammed {
+			continue
+		}
+		views[gate] = game.GateIntel{
+			DroneLost:       intel.droneLost,
+			EstimateEnemies: shift.gateEstimate(gate),
+			MainAttack:      intel.mainAttack,
+		}
+	}
+	return views
+}
+
+// snapshotDrones собирает летящие разведывательные дроны.
+func (shift *Shift) snapshotDrones() []game.DroneView {
+	views := make([]game.DroneView, 0, len(shift.drones))
+	for _, post := range [...]posts.Post{posts.PostWest, posts.PostEast} {
+		drone, launched := shift.drones[post]
+		if !launched || drone.finished {
+			continue
+		}
+		views = append(views, game.DroneView{
+			Gate:     drone.gateID,
+			By:       post,
+			Progress: drone.progress(),
+		})
+	}
+	return views
+}
+
 // snapshotEnemies включает только живых мутантов в обзоре получателя.
-func (shift *Shift) snapshotEnemies(viewer game.Post) []game.EnemyView {
+func (shift *Shift) snapshotEnemies(viewer posts.Post) []game.EnemyView {
 	var views []game.EnemyView
 	for _, enemy := range shift.enemies {
 		position := enemy.CurrentCell()
@@ -93,7 +133,7 @@ func (shift *Shift) snapshotEnemies(viewer game.Post) []game.EnemyView {
 }
 
 // addSupportViews дополняет снимок укреплениями, активными метками и адресными запросами.
-func (shift *Shift) addSupportViews(viewer game.Post, view *game.Snapshot) {
+func (shift *Shift) addSupportViews(viewer posts.Post, view *game.Snapshot) {
 	for _, gate := range grid.GateIDs {
 		if b := shift.barricades[gate]; b != nil {
 			view.Barricades = append(view.Barricades, game.BarricadeView{Gate: gate, Owner: b.Owner, HP: b.HP, MaxHP: b.MaxHP, Hit: b.Hit > 0})

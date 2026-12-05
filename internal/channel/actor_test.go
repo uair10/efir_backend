@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/shift"
 	"github.com/uair10/efir_backend/internal/infrastructure/logging"
@@ -113,7 +115,7 @@ func TestActor_ShiftIsFinal(t *testing.T) {
 	require.Equal(t, game.PhaseBriefing, actor.shift.Phase())
 
 	actor.disconnect(actor.hostConn, false)
-	actor.mustConnect(t, actor.tokens[game.PostWest], newFakeSocket())
+	actor.mustConnect(t, actor.tokens[posts2.PostWest], newFakeSocket())
 	assert.Equal(t, game.PhaseBriefing, actor.shift.Phase())
 }
 
@@ -160,7 +162,7 @@ func TestActor_FinalReports(t *testing.T) {
 
 	actor := newTestActor(t, game.ModeCoop)
 	actor.shift = shift.NewWithRandom(game.ModeCoop, func() float64 { return 0 })
-	actor.shift.SetConnected(game.PostWest, true)
+	actor.shift.SetConnected(posts2.PostWest, true)
 	guest := actor.readyCoop(t)
 	guestSock, ok := guest.sock.(*fakeSocket)
 	require.True(t, ok)
@@ -174,10 +176,10 @@ func TestActor_FinalReports(t *testing.T) {
 	actor.command(guest, game.SetPaused{Paused: true}, "set_paused")
 	assert.Empty(t, drain(actor.hostSock))
 	assertFlash(t, drain(guestSock), "В смене с напарником пауза недоступна.")
-	assert.False(t, actor.shift.Snapshot(game.PostEast).Paused)
+	assert.False(t, actor.shift.Snapshot(posts2.PostEast).Paused)
 
 	actor.tick(game.NightSeconds * time.Second)
-	report, ok := actor.shift.Report(game.PostWest)
+	report, ok := actor.shift.Report(posts2.PostWest)
 	require.True(t, ok)
 	require.True(t, report.Final)
 	assert.Equal(t, "МАЯК ПОГАС", report.Title)
@@ -193,7 +195,7 @@ func TestActor_FinalReports(t *testing.T) {
 	}
 
 	returned := newFakeSocket()
-	actor.mustConnect(t, actor.tokens[game.PostWest], returned)
+	actor.mustConnect(t, actor.tokens[posts2.PostWest], returned)
 	reconnect := drain(returned)
 	require.Len(t, reconnect, 3)
 	assert.Equal(t, []game.Event{report}, reconnect[2].Payload)

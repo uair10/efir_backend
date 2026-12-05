@@ -3,7 +3,7 @@ package channel
 import (
 	"fmt"
 
-	"github.com/uair10/efir_backend/internal/game"
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // Player - игрок на посту. Наружу канал отдает только копию (Channel.Player),
@@ -18,7 +18,7 @@ type Player struct {
 // posts - все посты канала по порядку.
 //
 //nolint:gochecknoglobals // справочник только для чтения
-var posts = [...]game.Post{game.PostWest, game.PostEast}
+var posts = [...]posts2.Post{posts2.PostWest, posts2.PostEast}
 
 func (p Player) String() string {
 	return fmt.Sprintf("Player(%s)", p.Callsign)

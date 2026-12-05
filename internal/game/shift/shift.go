@@ -12,6 +12,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 const (
@@ -54,13 +55,13 @@ type Update struct {
 	SnapshotChanged bool
 	Events          []game.Event
 	Reply           []game.Event
-	PostEvents      map[game.Post][]game.Event
+	PostEvents      map[posts.Post][]game.Event
 }
 
 // addPostEvents сохраняет порядок событий для получателя в пределах такта.
-func (update *Update) addPostEvents(post game.Post, events ...game.Event) {
+func (update *Update) addPostEvents(post posts.Post, events ...game.Event) {
 	if update.PostEvents == nil {
-		update.PostEvents = make(map[game.Post][]game.Event)
+		update.PostEvents = make(map[posts.Post][]game.Event)
 	}
 	update.PostEvents[post] = append(update.PostEvents[post], events...)
 }
@@ -68,21 +69,22 @@ func (update *Update) addPostEvents(post game.Post, events ...game.Event) {
 // Shift хранит правила и состояние одного экземпляра игры с момента создания лобби.
 // Владелец вызывает методы последовательно и передаёт прошедшее время в Tick.
 type Shift struct {
-	mode         game.Mode                 // Режим игры.
-	participants map[game.Post]Participant // Участники по постам.
+	mode         game.Mode                  // Режим игры.
+	participants map[posts.Post]Participant // Участники по постам.
+	bot          *botPartner                // Бот одиночной смены.
 
 	phase               game.Phase                  // Текущий этап смены
 	countdown           time.Duration               // Остаток отсчета перед началом смены
-	briefed             []game.Post                 // Посты, подтвердившие инструктаж
+	briefed             []posts.Post                // Посты, подтвердившие инструктаж
 	dayRemaining        time.Duration               // Остаток текущего дня
 	nightElapsed        time.Duration               // Сколько длится текущая ночь
 	paused              bool                        // Игровое время стоит: пауза одиночной смены или пропавший напарник
-	energy              map[game.Post]int           // Запас энергии каждого поста
+	energy              map[posts.Post]int          // Запас энергии каждого поста
 	nightNumber         int                         // Номер текущей ночи; 1 после инструктажа, растёт после каждой сводки.
 	buildings           map[int]*buildings.Building // Постройки по индексу клетки
 	barricades          map[grid.GateID]*Barricade  // Баррикады по ворота; одна баррикада на игрока
 	enemies             []*enemies.Enemy            // Живые и мертвые мутанты текущей ночи
-	visibility          map[game.Post][]uint8       // Обзор каждого поста по клеткам
+	visibility          map[posts.Post][]uint8      // Обзор каждого поста по клеткам
 	pathfinding         grid.Pathfinding            // Занятость клеток и кэш полей путей.
 	random              func() float64              // Источник случайных чисел в диапазоне [0, 1).
 	nightPlan           enemies.Plan                // Дневной прогноз волны и ворот.
@@ -100,12 +102,14 @@ type Shift struct {
 	fonShield           int                         // Заряды установки лаборатории: гасят Фон сразу за ревуном
 	gameTime            time.Duration               // Общее игровое время смены, включая ускоренные такты ночи.
 	fuelStock           int                         // Количество топлива на складе
-	fuelTank            map[game.Post]int           // Топливо в баке дизеля каждого поста, в канистрах
+	fuelTank            map[posts.Post]int          // Топливо в баке дизеля каждого поста, в канистрах
 	queuedRadioMessages []QueuedRadioMessage        // Реплики эфира, ждущие своего времени
 	stats               NightStats                  // Накопительная сводка текущей ночи для отчета на рассвете
 	pings               []Ping                      // Метки на карте
 	energyRequests      []game.EnergyRequest        // Запросы на получение энергии от одного поста к другому
 	squarePings         []SquarePing                // Подсветки квадратов на карте
+	drones              map[posts.Post]scoutDrone   // Вылеты текущего дня, включая завершённые.
+	intel               map[grid.GateID]gateIntel   // Последний результат разведки каждых ворот.
 }
 
 // New занимает западный пост хостом, а в одиночной смене восточный пост ботом.
@@ -121,16 +125,19 @@ func NewWithRandom(mode game.Mode, random func() float64) *Shift {
 		random:       random,
 		coreHP:       game.InitialCoreHP,
 		phase:        game.PhaseLobby,
-		participants: map[game.Post]Participant{game.PostWest: {Callsign: game.CallsignFirst}},
-		visibility: map[game.Post][]uint8{
-			game.PostWest: make([]uint8, grid.Cols*grid.Rows),
-			game.PostEast: make([]uint8, grid.Cols*grid.Rows),
+		participants: map[posts.Post]Participant{posts.PostWest: {Callsign: game.CallsignFirst}},
+		visibility: map[posts.Post][]uint8{
+			posts.PostWest: make([]uint8, grid.Cols*grid.Rows),
+			posts.PostEast: make([]uint8, grid.Cols*grid.Rows),
 		},
 		fuelStock: game.FuelStock,
 		stats:     newNightStats(),
+		drones:    make(map[posts.Post]scoutDrone),
+		intel:     make(map[grid.GateID]gateIntel),
 	}
 	if mode == game.ModeSolo {
-		shift.participants[game.PostEast] = Participant{Callsign: game.CallsignSecond, Bot: true, Ready: true, Connected: true}
+		shift.bot = &botPartner{post: posts.PostEast}
+		shift.participants[posts.PostEast] = Participant{Callsign: game.CallsignSecond, Bot: true, Ready: true, Connected: true}
 	}
 	return shift
 }
@@ -152,26 +159,26 @@ func (shift *Shift) Started() bool {
 }
 
 // Participant возвращает состояние поста и признак того, что он занят.
-func (shift *Shift) Participant(post game.Post) (Participant, bool) {
+func (shift *Shift) Participant(post posts.Post) (Participant, bool) {
 	p, ok := shift.participants[post]
 	return p, ok
 }
 
 // JoinGuest занимает восточный пост со свободным позывным.
 func (shift *Shift) JoinGuest() (game.Callsign, error) {
-	if _, occupied := shift.participants[game.PostEast]; occupied {
+	if _, occupied := shift.participants[posts.PostEast]; occupied {
 		return "", ErrPostTaken
 	}
-	cs, ok := game.FirstFreeCallsign(shift.participants[game.PostWest].Callsign)
+	cs, ok := game.FirstFreeCallsign(shift.participants[posts.PostWest].Callsign)
 	if !ok {
 		return "", ErrPostTaken
 	}
-	shift.participants[game.PostEast] = Participant{Callsign: cs}
+	shift.participants[posts.PostEast] = Participant{Callsign: cs}
 	return cs, nil
 }
 
 // SetConnected обновляет доступность поста для отсчёта перед стартом.
-func (shift *Shift) SetConnected(post game.Post, connected bool) {
+func (shift *Shift) SetConnected(post posts.Post, connected bool) {
 	if p, ok := shift.participants[post]; ok && !p.Bot {
 		p.Connected = connected
 		shift.participants[post] = p
@@ -180,16 +187,16 @@ func (shift *Shift) SetConnected(post game.Post, connected bool) {
 }
 
 // Leave освобождает пост при штатном уходе игрока.
-func (shift *Shift) Leave(post game.Post) {
+func (shift *Shift) Leave(post posts.Post) {
 	if p, ok := shift.participants[post]; ok && !p.Bot {
 		delete(shift.participants, post)
-		shift.briefed = slices.DeleteFunc(shift.briefed, func(p game.Post) bool { return p == post })
+		shift.briefed = slices.DeleteFunc(shift.briefed, func(p posts.Post) bool { return p == post })
 		shift.reconcileLobby()
 	}
 }
 
 // ReconnectExpired освобождает пост в лобби или ставит начавшуюся смену на паузу.
-func (shift *Shift) ReconnectExpired(post game.Post) Update {
+func (shift *Shift) ReconnectExpired(post posts.Post) Update {
 	if !shift.Started() {
 		shift.Leave(post)
 		return Update{LobbyChanged: true}
@@ -202,7 +209,7 @@ func (shift *Shift) ReconnectExpired(post game.Post) Update {
 }
 
 // Apply проверяет команду от человека на посту и применяет правила текущей фазы.
-func (shift *Shift) Apply(from game.Post, cmd game.Command) (Update, error) {
+func (shift *Shift) Apply(from posts.Post, cmd game.Command) (Update, error) {
 	update, err := shift.handleCommand(from, cmd)
 	if err != nil {
 		return update, err
@@ -239,6 +246,7 @@ func (shift *Shift) Tick(dt time.Duration) Update {
 			update = shift.startNight(true)
 		} else {
 			update.SnapshotChanged = true
+			shift.tickScoutDrones(dt, &update)
 		}
 	case game.PhaseNight:
 		update = shift.tickNight(dt)
@@ -261,7 +269,7 @@ func (shift *Shift) CountdownSeconds() int {
 }
 
 // handleCommand применяет команду по типу.
-func (shift *Shift) handleCommand(from game.Post, cmd game.Command) (Update, error) {
+func (shift *Shift) handleCommand(from posts.Post, cmd game.Command) (Update, error) {
 	if shift.phase == game.PhaseEnd {
 		return Update{}, nil
 	}
@@ -276,7 +284,7 @@ func (shift *Shift) handleCommand(from game.Post, cmd game.Command) (Update, err
 }
 
 // dispatchCommand направляет команду уже проверенного участника к правилам смены.
-func (shift *Shift) dispatchCommand(from game.Post, p Participant, cmd game.Command) (Update, error) {
+func (shift *Shift) dispatchCommand(from posts.Post, p Participant, cmd game.Command) (Update, error) {
 	switch cmd := cmd.(type) {
 	case game.SetCallsign:
 		return shift.setCallsign(from, p, cmd.Callsign)
@@ -304,7 +312,9 @@ func (shift *Shift) dispatchCommand(from game.Post, p Participant, cmd game.Comm
 		return shift.requestSupport(from, cmd.Square), nil
 	case game.FulfillEnergyRequest:
 		return shift.fulfillEnergyRequest(from, cmd.RequestID), nil
-	case game.ScoutGate, game.RefuelDiesel, game.VoteOnRequest, game.Voice:
+	case game.ScoutGate:
+		return shift.scoutGate(from, cmd.Gate), nil
+	case game.RefuelDiesel, game.VoteOnRequest, game.Voice:
 		return Update{}, ErrUnsupportedCommand
 	}
 	return Update{}, ErrUnsupportedCommand

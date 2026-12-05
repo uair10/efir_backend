@@ -5,10 +5,11 @@ import (
 	"time"
 
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // setCallsign разрешает выбрать свободный позывной до подтверждения готовности и запуска смены.
-func (shift *Shift) setCallsign(from game.Post, p Participant, callsign game.Callsign) (Update, error) {
+func (shift *Shift) setCallsign(from posts.Post, p Participant, callsign game.Callsign) (Update, error) {
 	if shift.Started() {
 		return Update{}, ErrWrongPhase
 	}
@@ -18,7 +19,7 @@ func (shift *Shift) setCallsign(from game.Post, p Participant, callsign game.Cal
 	if p.Ready {
 		return Update{}, ErrCallsignLocked
 	}
-	if shift.participants[game.OtherPost(from)].Callsign == callsign {
+	if shift.participants[posts.OtherPost(from)].Callsign == callsign {
 		return Update{}, ErrCallsignTaken
 	}
 	p.Callsign = callsign
@@ -27,11 +28,11 @@ func (shift *Shift) setCallsign(from game.Post, p Participant, callsign game.Cal
 }
 
 // setReady меняет готовность игрока и пересчитывает условия запуска смены.
-func (shift *Shift) setReady(from game.Post, p Participant, ready bool) (Update, error) {
+func (shift *Shift) setReady(from posts.Post, p Participant, ready bool) (Update, error) {
 	if shift.Started() {
 		return Update{}, ErrWrongPhase
 	}
-	if _, ok := shift.participants[game.OtherPost(from)]; ready && !ok {
+	if _, ok := shift.participants[posts.OtherPost(from)]; ready && !ok {
 		return Update{}, ErrPartnerMissing
 	}
 	p.Ready = ready
@@ -46,7 +47,7 @@ func (shift *Shift) reconcileLobby() {
 	if shift.Started() {
 		return
 	}
-	west, east := shift.participants[game.PostWest], shift.participants[game.PostEast]
+	west, east := shift.participants[posts.PostWest], shift.participants[posts.PostEast]
 	if !west.Ready || !east.Ready || !west.Connected || !east.Connected {
 		shift.phase = game.PhaseLobby
 		shift.countdown = 0
@@ -66,7 +67,7 @@ func (shift *Shift) beginBriefing() {
 	shift.phase = game.PhaseBriefing
 	shift.nightNumber = 1
 	shift.dayRemaining = game.FirstDaySeconds * time.Second
-	shift.energy = map[game.Post]int{game.PostWest: game.StartEnergy[game.PostWest], game.PostEast: game.StartEnergy[game.PostEast]}
+	shift.energy = map[posts.Post]int{posts.PostWest: game.StartEnergy[posts.PostWest], posts.PostEast: game.StartEnergy[posts.PostEast]}
 	shift.initBuildings()
 	shift.recomputeVision()
 }
