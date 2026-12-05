@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/grid"
@@ -15,12 +17,12 @@ import (
 
 func TestMarshalShiftSnapshot(t *testing.T) {
 	t.Parallel()
-	snapshot := game.BriefingSnapshot(game.PostEast, game.ModeCoop, false)
+	snapshot := game.BriefingSnapshot(posts.PostEast, game.ModeCoop, false)
 	snapshot.Buildings = []game.BuildingView{
-		{Type: buildings.Turret, X: 5, Y: 6, Post: game.PostEast, HP: 9.5, MaxHP: 10},
+		{Type: buildings.Turret, X: 5, Y: 6, Post: posts.PostEast, HP: 9.5, MaxHP: 10},
 	}
 	snapshot.GateIntel = map[grid.GateID]game.GateIntel{
-		grid.GateE: {Lost: true},
+		grid.GateE: {DroneLost: true},
 		grid.GateW: {},
 	}
 	assertGameFixture(t, "shift_snapshot.json", snapshot)
@@ -34,12 +36,12 @@ func TestMarshalGameEvents(t *testing.T) {
 	t.Parallel()
 	assertGameFixture(t, "shift_events.json", []game.Event{
 		game.RadioEvent{From: game.RadioSystem, Text: "Напарник пропал из эфира"},
-		game.VoiceEvent{From: game.PostWest, Seconds: 2},
+		game.VoiceEvent{From: posts.PostWest, Seconds: 2},
 		game.LogEvent{Night: 1, Time: "22:00", Text: "Ночь", Level: "info"},
 		game.SoundEvent{Name: game.SoundShot, X: new(0)},
 		game.BuildPlacedEvent{Building: buildings.Building{X: 4, Y: 7}},
 		game.BuildingLostEvent{Building: buildings.Building{X: 4, Y: 7}},
-		game.ShotEvent{X1: 1, Y1: 2, X2: 3, Y2: 4, Post: game.PostEast},
+		game.ShotEvent{X1: 1, Y1: 2, X2: 3, Y2: 4, Post: posts.PostEast},
 		game.FXEvent{FX: game.EffectBurst, X: 1, Y: 2},
 		game.CoreHitEvent{},
 		game.GateFlashEvent{Gate: grid.GateW},

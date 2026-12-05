@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/uair10/efir_backend/internal/game/posts"
 )
@@ -206,4 +207,13 @@ func GateApproach(g GateID, dist float64) Vec2 {
 	dy := p.Y - CoreY
 	d := math.Hypot(dx, dy)
 	return Vec2{X: CoreX + (dx/d)*dist, Y: CoreY + (dy/d)*dist}
+}
+
+// GateNames склеивает имена ворот через " и ".
+func GateNames(gates []GateID) string {
+	names := make([]string, len(gates))
+	for i, g := range gates {
+		names[i] = Gates[g].Name
+	}
+	return strings.Join(names, " и ")
 }

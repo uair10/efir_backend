@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/uair10/efir_backend/internal/game"
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // Message - исходящее сообщение канала для сокета.
@@ -32,12 +33,12 @@ type LobbyMessage struct {
 
 // LobbyState - лобби глазами игрока на посту You.
 type LobbyState struct {
-	Code      string                     `json:"code"`
-	Mode      game.Mode                  `json:"mode"`
-	Phase     game.Phase                 `json:"phase"`     // текущая фаза смены
-	Countdown *int                       `json:"countdown"` // секунды до старта; nil - отсчёта нет
-	You       game.Post                  `json:"you"`       // пост получателя: лобби у каждого своё
-	Players   map[game.Post]*LobbyPlayer `json:"players"`   // nil - пост свободен
+	Code      string                       `json:"code"`
+	Mode      game.Mode                    `json:"mode"`
+	Phase     game.Phase                   `json:"phase"`     // текущая фаза смены
+	Countdown *int                         `json:"countdown"` // секунды до старта; nil - отсчёта нет
+	You       posts2.Post                  `json:"you"`       // пост получателя: лобби у каждого своё
+	Players   map[posts2.Post]*LobbyPlayer `json:"players"`   // nil - пост свободен
 }
 
 // LobbyPlayer - игрок на посту, как его видит лобби.
@@ -119,13 +120,13 @@ type Socket interface {
 // сокета, и горутина канала.
 type Connection struct {
 	ch   *Channel
-	post game.Post
+	post posts2.Post
 	sock Socket
 	log  *slog.Logger // логгер сессии: request_id апгрейда, channel_id, post
 }
 
 // Post - пост, к которому привязано подключение.
-func (conn *Connection) Post() game.Post { return conn.post }
+func (conn *Connection) Post() posts2.Post { return conn.post }
 
 // Receive ставит разобранную команду в очередь канала.
 func (conn *Connection) Receive(cmd game.Command, kind string) {

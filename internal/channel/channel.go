@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/uair10/efir_backend/internal/game"
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
 	"github.com/uair10/efir_backend/internal/infrastructure/logging"
 )
 
@@ -113,7 +114,7 @@ func (c *Channel) Join(ctx context.Context) (Token, error) {
 
 // Player возвращает копию игрока на посту. ok == false - пост свободен
 // или канал остановлен.
-func (c *Channel) Player(post game.Post) (Player, bool) {
+func (c *Channel) Player(post posts2.Post) (Player, bool) {
 	req := newRequest[Player]()
 	p, err := ask(c, req, playerEvent{request: req, post: post})
 	return p, err == nil
@@ -121,8 +122,8 @@ func (c *Channel) Player(post game.Post) (Player, bool) {
 
 // PostOf опознаёт игрока по токену. ok == false - токен не из этого канала
 // или канал остановлен. Бот не опознаётся ничем: у него пустой токен.
-func (c *Channel) PostOf(tok Token) (game.Post, bool) {
-	req := newRequest[game.Post]()
+func (c *Channel) PostOf(tok Token) (posts2.Post, bool) {
+	req := newRequest[posts2.Post]()
 	post, err := ask(c, req, postOfEvent{request: req, tok: tok})
 	return post, err == nil
 }

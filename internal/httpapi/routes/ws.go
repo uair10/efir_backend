@@ -15,7 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/posts"
 
 	"github.com/uair10/efir_backend/internal/channel"
 	"github.com/uair10/efir_backend/internal/httpapi/middleware"
@@ -166,7 +166,7 @@ func closeLevel(code websocket.StatusCode) slog.Level {
 
 // authorize находит канал и пост владельца токена.
 // ok == false - любая из причин 401; какая именно, наружу не говорим.
-func (h *ChannelsWS) authorize(r *http.Request) (channel.Token, *channel.Channel, game.Post, bool) {
+func (h *ChannelsWS) authorize(r *http.Request) (channel.Token, *channel.Channel, posts.Post, bool) {
 	tok, err := channel.ParseToken(r.URL.Query().Get("token"))
 	if err != nil {
 		return channel.Token{}, nil, "", false

@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // completeBriefing отмечает инструктаж на посту и открывает день после подтверждения всеми игроками.
-func (shift *Shift) completeBriefing(from game.Post) Update {
+func (shift *Shift) completeBriefing(from posts.Post) Update {
 	if shift.phase != game.PhaseBriefing || shift.paused {
 		return Update{}
 	}
@@ -31,28 +32,29 @@ func (shift *Shift) completeBriefing(from game.Post) Update {
 }
 
 // requestNight проверяет, что досрочный отбой объявляет хост в дневной фазе.
-func (shift *Shift) requestNight(from game.Post) Update {
+func (shift *Shift) requestNight(from posts.Post) Update {
 	if shift.phase != game.PhaseDay || shift.paused {
 		return Update{}
 	}
-	if from != game.PostWest {
+	if from != posts.PostWest {
 		return Update{Reply: []game.Event{game.FlashEvent{Text: fmt.Sprintf(
-			"Ночь начинает хост, «%s». Скажите ему голосом (V).", shift.participants[game.PostWest].Callsign,
+			"Ночь начинает хост, «%s». Скажите ему голосом (V).", shift.participants[posts.PostWest].Callsign,
 		)}}}
 	}
 	return shift.startNight(false)
 }
 
 // startNextDay открывает следующий день после сводки по команде хоста.
-func (shift *Shift) startNextDay(from game.Post) Update {
+func (shift *Shift) startNextDay(from posts.Post) Update {
 	if shift.phase != game.PhaseReport || shift.paused {
 		return Update{}
 	}
-	if from != game.PostWest {
+	if from != posts.PostWest {
 		return Update{Reply: []game.Event{game.FlashEvent{Text: fmt.Sprintf(
-			"Следующий день начинает хост, «%s».", shift.participants[game.PostWest].Callsign,
+			"Следующий день начинает хост, «%s».", shift.participants[posts.PostWest].Callsign,
 		)}}}
 	}
+	shift.resetScouting()
 	shift.nightNumber++
 	shift.phase = game.PhaseDay
 	shift.planNight()
@@ -85,6 +87,8 @@ func (shift *Shift) earlyBonus() int {
 // до сброса таймера и начисляется только игрокам-людям.
 func (shift *Shift) startNight(automatic bool) Update {
 	const maxStartEvents = 3
+	update := Update{SnapshotChanged: true}
+	shift.finishScoutDrones(&update)
 	events := make([]game.Event, 0, maxStartEvents)
 	if automatic {
 		events = append(events, game.SoundEvent{Name: game.SoundCountFinal},
@@ -112,7 +116,8 @@ func (shift *Shift) startNight(automatic bool) Update {
 	events = append(events, game.RadioEvent{From: game.RadioSystem, Text: fmt.Sprintf(
 		"Ночь %d, 22:00. До рассвета семь часов. Отметок в эфире: %d.", shift.nightNumber, len(shift.pendingSpawns),
 	)})
-	return Update{SnapshotChanged: true, Events: events}
+	update.Events = append(update.Events, events...)
+	return update
 }
 
 // finishNight начисляет энергию обоим постам до формирования сводки.
@@ -138,7 +143,7 @@ func (shift *Shift) finishNight() Update {
 
 // reportUpdate готовит персональную сводку для каждого игрока.
 func (shift *Shift) reportUpdate() Update {
-	update := Update{SnapshotChanged: true, PostEvents: make(map[game.Post][]game.Event)}
+	update := Update{SnapshotChanged: true, PostEvents: make(map[posts.Post][]game.Event)}
 	for post := range shift.participants {
 		if report, ok := shift.Report(post); ok {
 			update.PostEvents[post] = []game.Event{report}
@@ -149,14 +154,14 @@ func (shift *Shift) reportUpdate() Update {
 
 // Report возвращает сводку для данного игрока в фазе сводки или в конце смены.
 // Канал также использует её при восстановлении соединения.
-func (shift *Shift) Report(viewer game.Post) (game.ReportEvent, bool) {
+func (shift *Shift) Report(viewer posts.Post) (game.ReportEvent, bool) {
 	if p, ok := shift.participants[viewer]; !ok || p.Bot {
 		return game.ReportEvent{}, false
 	}
 	switch shift.phase {
 	case game.PhaseReport:
 		next := "[ К КАРТЕ ]"
-		if viewer == game.PostWest {
+		if viewer == posts.PostWest {
 			next = fmt.Sprintf("[ ДЕНЬ %d ]", shift.nightNumber+1)
 		}
 		return game.ReportEvent{Title: fmt.Sprintf("СВОДКА · НОЧЬ %d", shift.nightNumber), Next: next}, true

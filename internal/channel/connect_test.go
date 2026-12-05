@@ -18,6 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 )
 
@@ -142,19 +144,19 @@ func TestConnect_HostGetsLobby(t *testing.T) {
 
 	hostSock := newFakeSocket()
 	conn := mustConnect(t, ch, host, hostSock)
-	assert.Equal(t, game.PostWest, conn.Post())
+	assert.Equal(t, posts2.PostWest, conn.Post())
 
 	lm := nextLobby(t, hostSock).Lobby
 	assert.Equal(t, ch.Code().String(), lm.Code)
 	assert.Equal(t, game.ModeCoop, lm.Mode)
 	assert.Equal(t, game.PhaseLobby, lm.Phase)
 	assert.Nil(t, lm.Countdown)
-	assert.Equal(t, game.PostWest, lm.You)
+	assert.Equal(t, posts2.PostWest, lm.You)
 
-	require.Contains(t, lm.Players, game.PostWest)
-	require.Contains(t, lm.Players, game.PostEast, "свободный пост - null, но ключ есть")
-	assert.Equal(t, &LobbyPlayer{Callsign: CallsignFirst, Connected: true}, lm.Players[game.PostWest])
-	assert.Nil(t, lm.Players[game.PostEast])
+	require.Contains(t, lm.Players, posts2.PostWest)
+	require.Contains(t, lm.Players, posts2.PostEast, "свободный пост - null, но ключ есть")
+	assert.Equal(t, &LobbyPlayer{Callsign: CallsignFirst, Connected: true}, lm.Players[posts2.PostWest])
+	assert.Nil(t, lm.Players[posts2.PostEast])
 }
 
 // EFR-3.d, BR-1.3: в одиночной смене east сразу занят готовым ботом.
@@ -170,8 +172,8 @@ func TestConnect_SoloLobbyHasBot(t *testing.T) {
 
 	lm := nextLobby(t, hostSock).Lobby
 	assert.Equal(t, game.ModeSolo, lm.Mode)
-	assert.Equal(t, &LobbyPlayer{Callsign: CallsignFirst, Connected: true}, lm.Players[game.PostWest])
-	assert.Equal(t, &LobbyPlayer{Callsign: CallsignSecond, Ready: true, Bot: true, Connected: true}, lm.Players[game.PostEast])
+	assert.Equal(t, &LobbyPlayer{Callsign: CallsignFirst, Connected: true}, lm.Players[posts2.PostWest])
+	assert.Equal(t, &LobbyPlayer{Callsign: CallsignSecond, Ready: true, Bot: true, Connected: true}, lm.Players[posts2.PostEast])
 }
 
 // Раздел 3.1 контракта: LobbyMessage кодируется ровно так, как ждет фронтенд.
@@ -207,21 +209,21 @@ func TestConnect_GuestBroadcast(t *testing.T) {
 	mustConnect(t, ch, host, hostSock)
 	first := nextLobby(t, hostSock).Lobby
 	// Гость уже сидит на посту, но сокет не открыл.
-	require.NotNil(t, first.Players[game.PostEast])
-	assert.False(t, first.Players[game.PostEast].Connected)
+	require.NotNil(t, first.Players[posts2.PostEast])
+	assert.False(t, first.Players[posts2.PostEast].Connected)
 
 	guestSock := newFakeSocket()
 	guestConn := mustConnect(t, ch, guest, guestSock)
-	assert.Equal(t, game.PostEast, guestConn.Post())
+	assert.Equal(t, posts2.PostEast, guestConn.Post())
 
 	gl := nextLobby(t, guestSock).Lobby
-	assert.Equal(t, game.PostEast, gl.You)
-	assert.True(t, gl.Players[game.PostWest].Connected)
-	assert.True(t, gl.Players[game.PostEast].Connected)
-	assert.Equal(t, CallsignSecond, gl.Players[game.PostEast].Callsign)
+	assert.Equal(t, posts2.PostEast, gl.You)
+	assert.True(t, gl.Players[posts2.PostWest].Connected)
+	assert.True(t, gl.Players[posts2.PostEast].Connected)
+	assert.Equal(t, CallsignSecond, gl.Players[posts2.PostEast].Callsign)
 
-	hl := waitLobby(t, hostSock, func(l LobbyMessage) bool { return l.Lobby.Players[game.PostEast].Connected }).Lobby
-	assert.Equal(t, game.PostWest, hl.You, "у каждого свой you")
+	hl := waitLobby(t, hostSock, func(l LobbyMessage) bool { return l.Lobby.Players[posts2.PostEast].Connected }).Lobby
+	assert.Equal(t, posts2.PostWest, hl.You, "у каждого свой you")
 }
 
 // BR-3.1: чужой, пустой и ботовый токены в канал не пускают.
@@ -264,10 +266,10 @@ func TestConnect_ReplacesOldConnection(t *testing.T) {
 
 	newSock := newFakeSocket()
 	newConn := mustConnect(t, ch, host, newSock)
-	assert.Equal(t, game.PostWest, newConn.Post())
+	assert.Equal(t, posts2.PostWest, newConn.Post())
 
 	assert.Equal(t, CloseReasonReplaced, waitClosed(t, oldSock))
-	assert.Equal(t, game.PostWest, nextLobby(t, newSock).Lobby.You)
+	assert.Equal(t, posts2.PostWest, nextLobby(t, newSock).Lobby.You)
 
 	// Читатель старого сокета узнает о закрытии позже и вызывает Disconnect.
 	// Это не должно выбить нового владельца поста.
@@ -276,10 +278,10 @@ func TestConnect_ReplacesOldConnection(t *testing.T) {
 	guestSock := newFakeSocket()
 	mustConnect(t, ch, guest, guestSock)
 	gl := nextLobby(t, guestSock).Lobby
-	assert.True(t, gl.Players[game.PostWest].Connected, "Disconnect старого подключения отключил новое")
+	assert.True(t, gl.Players[posts2.PostWest].Connected, "Disconnect старого подключения отключил новое")
 
 	// Новое соединение подписано, старое - нет.
-	waitLobby(t, newSock, func(l LobbyMessage) bool { return l.Lobby.Players[game.PostEast].Connected })
+	waitLobby(t, newSock, func(l LobbyMessage) bool { return l.Lobby.Players[posts2.PostEast].Connected })
 	drainNoLobby(t, oldSock)
 }
 
@@ -302,13 +304,13 @@ func TestDisconnect_PartnerSeesDisconnected(t *testing.T) {
 	mustConnect(t, ch, host, hostSock)
 	guestSock := newFakeSocket()
 	guestConn := mustConnect(t, ch, guest, guestSock)
-	waitLobby(t, hostSock, func(l LobbyMessage) bool { return l.Lobby.Players[game.PostEast].Connected })
+	waitLobby(t, hostSock, func(l LobbyMessage) bool { return l.Lobby.Players[posts2.PostEast].Connected })
 
 	guestConn.Disconnect()
 
-	hl := waitLobby(t, hostSock, func(l LobbyMessage) bool { return !l.Lobby.Players[game.PostEast].Connected }).Lobby
-	require.NotNil(t, hl.Players[game.PostEast], "пост за гостем сохраняется")
-	assert.Equal(t, CallsignSecond, hl.Players[game.PostEast].Callsign)
+	hl := waitLobby(t, hostSock, func(l LobbyMessage) bool { return !l.Lobby.Players[posts2.PostEast].Connected }).Lobby
+	require.NotNil(t, hl.Players[posts2.PostEast], "пост за гостем сохраняется")
+	assert.Equal(t, CallsignSecond, hl.Players[posts2.PostEast].Callsign)
 
 	// Повторный Disconnect того же подключения безопасен.
 	guestConn.Disconnect()
@@ -339,11 +341,11 @@ func TestReceive_SetCallsign(t *testing.T) {
 	hostSock := newFakeSocket()
 	hostConn := mustConnect(t, ch, host, hostSock)
 	mustConnect(t, ch, guest, newFakeSocket())
-	waitLobby(t, hostSock, func(l LobbyMessage) bool { return l.Lobby.Players[game.PostEast].Connected })
+	waitLobby(t, hostSock, func(l LobbyMessage) bool { return l.Lobby.Players[posts2.PostEast].Connected })
 
 	hostConn.Receive(game.SetCallsign{Callsign: "Сокол"}, "set_callsign")
 	lm := nextLobby(t, hostSock).Lobby
-	assert.Equal(t, Callsign("Сокол"), lm.Players[game.PostWest].Callsign)
+	assert.Equal(t, Callsign("Сокол"), lm.Players[posts2.PostWest].Callsign)
 
 	hostConn.Receive(game.SetCallsign{Callsign: "Нет такого"}, "set_callsign")
 	hostConn.Receive(game.SetCallsign{Callsign: "Второй"}, "set_callsign")
@@ -351,7 +353,7 @@ func TestReceive_SetCallsign(t *testing.T) {
 		nextError(t, hostSock), "неизвестный позывной молча пропущен, следом - отказ")
 
 	hostConn.Receive(game.SetReady{Ready: true}, "set_ready")
-	assert.True(t, nextLobby(t, hostSock).Lobby.Players[game.PostWest].Ready)
+	assert.True(t, nextLobby(t, hostSock).Lobby.Players[posts2.PostWest].Ready)
 	hostConn.Receive(game.SetCallsign{Callsign: "Заря"}, "set_callsign")
 	assert.Equal(t, ErrorCallsignLocked, nextError(t, hostSock).Code)
 }
@@ -540,10 +542,10 @@ func TestConnect_ConcurrentWithJoin(t *testing.T) {
 
 		post, ok := ch.PostOf(guest)
 		require.True(t, ok)
-		assert.Equal(t, game.PostEast, post)
+		assert.Equal(t, posts2.PostEast, post)
 		mustConnect(t, ch, guest, newFakeSocket())
 		waitLobby(t, hostSock, func(lm LobbyMessage) bool {
-			east := lm.Lobby.Players[game.PostEast]
+			east := lm.Lobby.Players[posts2.PostEast]
 			return east != nil && east.Connected
 		})
 	}
@@ -590,16 +592,16 @@ func TestJoin_BroadcastsLobby(t *testing.T) {
 
 	hostSock := newFakeSocket()
 	mustConnect(t, ch, host, hostSock)
-	require.Nil(t, nextLobby(t, hostSock).Lobby.Players[game.PostEast], "гостя ещё нет")
+	require.Nil(t, nextLobby(t, hostSock).Lobby.Players[posts2.PostEast], "гостя ещё нет")
 
 	_, err = ch.Join(t.Context())
 	require.NoError(t, err)
 
 	lm := nextLobby(t, hostSock).Lobby
-	require.NotNil(t, lm.Players[game.PostEast])
-	assert.Equal(t, CallsignSecond, lm.Players[game.PostEast].Callsign)
-	assert.False(t, lm.Players[game.PostEast].Connected, "сокет гостя ещё не открыт")
-	assert.Equal(t, game.PostWest, lm.You)
+	require.NotNil(t, lm.Players[posts2.PostEast])
+	assert.Equal(t, CallsignSecond, lm.Players[posts2.PostEast].Callsign)
+	assert.False(t, lm.Players[posts2.PostEast].Connected, "сокет гостя ещё не открыт")
+	assert.Equal(t, posts2.PostWest, lm.You)
 }
 
 // Join в остановленный канал: места раздаёт горутина канала, её уже нет - Join не

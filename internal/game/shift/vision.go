@@ -7,6 +7,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 const fonShieldRadioDelay = 400 * time.Millisecond
@@ -52,11 +53,11 @@ const (
 )
 
 // visionAt отличает потерю обзора напарника от клетки вне обоих обзоров.
-func (shift *Shift) visionAt(post game.Post, index int) byte {
+func (shift *Shift) visionAt(post posts.Post, index int) byte {
 	if shift.visibility[post][index] != 0 {
 		return ownCell
 	}
-	if shift.visibility[game.OtherPost(post)][index] == 0 {
+	if shift.visibility[posts.OtherPost(post)][index] == 0 {
 		return hiddenCell
 	}
 	if shift.channelJammed {
@@ -66,7 +67,7 @@ func (shift *Shift) visionAt(post game.Post, index int) byte {
 }
 
 // seesCell учитывает потерю общего обзора при глушении канала данных.
-func (shift *Shift) seesCell(post game.Post, index int) bool {
+func (shift *Shift) seesCell(post posts.Post, index int) bool {
 	cell := shift.visionAt(post, index)
 	return cell == ownCell || cell == mateCell
 }
@@ -94,7 +95,7 @@ func isCoreJammed(revuns []*enemies.Enemy) bool {
 
 // resetVision очищает обзор постов и заново рисует круг ядра, если оно не заглушено.
 func (shift *Shift) resetVision() {
-	for _, post := range []game.Post{game.PostWest, game.PostEast} {
+	for _, post := range []posts.Post{posts.PostWest, posts.PostEast} {
 		v := shift.visibility[post]
 		for i := range v {
 			v[i] = 0

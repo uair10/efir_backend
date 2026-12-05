@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/uair10/efir_backend/internal/game"
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // event - сообщение горутине канала (ADR-002).
@@ -39,7 +40,7 @@ type connectEvent struct {
 
 // postOfEvent - на каком посту владелец токена (Channel.PostOf).
 type postOfEvent struct {
-	request[game.Post]
+	request[posts2.Post]
 
 	tok Token
 }
@@ -48,7 +49,7 @@ type postOfEvent struct {
 type playerEvent struct {
 	request[Player]
 
-	post game.Post
+	post posts2.Post
 }
 
 // commandEvent - команда от клиента. Без ответа: отказ channelActor шлёт в сокет сам.

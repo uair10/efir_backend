@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 )
 
@@ -88,7 +90,7 @@ func TestRegistry_Create(t *testing.T) {
 
 			post, ok := ch.PostOf(tok)
 			require.True(t, ok)
-			assert.Equal(t, game.PostWest, post)
+			assert.Equal(t, posts2.PostWest, post)
 
 			assert.Equal(t, 1, r.Len())
 		})
@@ -113,7 +115,7 @@ func TestRegistry_ByCode_ThenJoin(t *testing.T) {
 
 	post, ok := ch.PostOf(tok)
 	require.True(t, ok)
-	assert.Equal(t, game.PostEast, post)
+	assert.Equal(t, posts2.PostEast, post)
 }
 
 // BR-1.5, BR-2.2: нет канала с таким кодом (в том числе с ведущим нулём -

@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 )
 
@@ -47,18 +49,18 @@ func TestNewChannel_Coop(t *testing.T) {
 
 	ch, tok := newTestChannel(t, game.ModeCoop)
 
-	host, ok := ch.Player(game.PostWest)
+	host, ok := ch.Player(posts2.PostWest)
 	require.True(t, ok)
 	assert.Equal(t, CallsignFirst, host.Callsign)
 	assert.False(t, host.Bot)
 	assert.False(t, host.Ready)
 
-	_, ok = ch.Player(game.PostEast)
+	_, ok = ch.Player(posts2.PostEast)
 	assert.False(t, ok, "в coop east свободен до входа гостя")
 
 	post, ok := ch.PostOf(tok)
 	require.True(t, ok, "токен хозяина пускает на его пост")
-	assert.Equal(t, game.PostWest, post)
+	assert.Equal(t, posts2.PostWest, post)
 }
 
 // BR-1.3: в одиночной смене east сразу занимает бот "Второй", готовый.
@@ -67,12 +69,12 @@ func TestNewChannel_Solo(t *testing.T) {
 
 	ch, tok := newTestChannel(t, game.ModeSolo)
 
-	host, ok := ch.Player(game.PostWest)
+	host, ok := ch.Player(posts2.PostWest)
 	require.True(t, ok)
 	assert.Equal(t, CallsignFirst, host.Callsign)
 	assert.False(t, host.Bot)
 
-	bot, ok := ch.Player(game.PostEast)
+	bot, ok := ch.Player(posts2.PostEast)
 	require.True(t, ok)
 	assert.Equal(t, CallsignSecond, bot.Callsign)
 	assert.True(t, bot.Bot)
@@ -80,7 +82,7 @@ func TestNewChannel_Solo(t *testing.T) {
 
 	post, ok := ch.PostOf(tok)
 	require.True(t, ok)
-	assert.Equal(t, game.PostWest, post)
+	assert.Equal(t, posts2.PostWest, post)
 }
 
 // BR-1.4: гость занимает east и получает первый свободный позывной.
@@ -96,7 +98,7 @@ func TestChannel_Join(t *testing.T) {
 	require.False(t, guestTok.IsEmpty())
 	assert.False(t, guestTok.Equal(hostTok), "у каждого игрока свой токен")
 
-	guest, ok := ch.Player(game.PostEast)
+	guest, ok := ch.Player(posts2.PostEast)
 	require.True(t, ok)
 	assert.Equal(t, CallsignSecond, guest.Callsign)
 	assert.False(t, guest.Bot)
@@ -104,11 +106,11 @@ func TestChannel_Join(t *testing.T) {
 
 	post, ok := ch.PostOf(guestTok)
 	require.True(t, ok)
-	assert.Equal(t, game.PostEast, post)
+	assert.Equal(t, posts2.PostEast, post)
 
 	post, ok = ch.PostOf(hostTok)
 	require.True(t, ok)
-	assert.Equal(t, game.PostWest, post)
+	assert.Equal(t, posts2.PostWest, post)
 }
 
 // BR-1.6: оба поста заняты.
@@ -126,7 +128,7 @@ func TestChannel_Join_Full(t *testing.T) {
 
 	post, ok := ch.PostOf(guestTok)
 	require.True(t, ok, "гость не вытеснен")
-	assert.Equal(t, game.PostEast, post)
+	assert.Equal(t, posts2.PostEast, post)
 }
 
 // BR-1.5, BR-1.6: в одиночный канал не войти и напрямую - east занят ботом.
@@ -140,7 +142,7 @@ func TestChannel_Join_Solo(t *testing.T) {
 	require.ErrorIs(t, err, ErrFull)
 	assert.True(t, tok.IsEmpty())
 
-	bot, ok := ch.Player(game.PostEast)
+	bot, ok := ch.Player(posts2.PostEast)
 	require.True(t, ok)
 	assert.True(t, bot.Bot, "бот на месте")
 }
@@ -163,7 +165,7 @@ func TestChannel_Join_Concurrent(t *testing.T) {
 	for range n {
 		wg.Go(func() {
 			tok, err := ch.Join(t.Context())
-			_, _ = ch.Player(game.PostEast)
+			_, _ = ch.Player(posts2.PostEast)
 			_, _ = ch.PostOf(hostTok)
 
 			mu.Lock()
@@ -187,7 +189,7 @@ func TestChannel_Join_Concurrent(t *testing.T) {
 
 	post, found := ch.PostOf(toks[0])
 	require.True(t, found, "токен победителя привязан к east")
-	assert.Equal(t, game.PostEast, post)
+	assert.Equal(t, posts2.PostEast, post)
 }
 
 // BR-1.2: чужой и пустой токен никуда не пускают.

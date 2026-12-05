@@ -32,6 +32,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/channel"
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/buildings"
@@ -174,7 +176,7 @@ func waitLobby(t *testing.T, c *websocket.Conn, cond func(channel.LobbyState) bo
 }
 
 func eastConnected(l channel.LobbyState) bool {
-	return l.Players[game.PostEast] != nil && l.Players[game.PostEast].Connected
+	return l.Players[posts.PostEast] != nil && l.Players[posts.PostEast].Connected
 }
 
 // expectClose читает до закрытия и возвращает код.
@@ -352,12 +354,12 @@ func TestWS_GuestConnectBroadcast(t *testing.T) {
 	gc := e.dial(t, guest)
 
 	gl := readLobby(t, gc)
-	assert.Equal(t, game.PostEast, gl.You)
-	assert.Equal(t, &channel.LobbyPlayer{Callsign: channel.CallsignFirst, Connected: true}, gl.Players[game.PostWest])
-	assert.Equal(t, &channel.LobbyPlayer{Callsign: channel.CallsignSecond, Connected: true}, gl.Players[game.PostEast])
+	assert.Equal(t, posts.PostEast, gl.You)
+	assert.Equal(t, &channel.LobbyPlayer{Callsign: channel.CallsignFirst, Connected: true}, gl.Players[posts.PostWest])
+	assert.Equal(t, &channel.LobbyPlayer{Callsign: channel.CallsignSecond, Connected: true}, gl.Players[posts.PostEast])
 
 	hl := waitLobby(t, hc, eastConnected)
-	assert.Equal(t, game.PostWest, hl.You)
+	assert.Equal(t, posts.PostWest, hl.You)
 }
 
 // BR-3.2: второе подключение с тем же токеном закрывает первое кодом 4001,
@@ -372,14 +374,14 @@ func TestWS_ReconnectReplacesOld(t *testing.T) {
 	readLobby(t, first)
 
 	second := e.dial(t, host)
-	assert.Equal(t, game.PostWest, readLobby(t, second).You)
+	assert.Equal(t, posts.PostWest, readLobby(t, second).You)
 	assert.Equal(t, ws.StatusReplaced, expectClose(t, first))
 
 	// Закрытие старого сокета не выбило хозяина: гость видит его на связи,
 	// а новое соединение получает рассылку.
 	guest := e.join(t, host.Code)
 	gl := readLobby(t, e.dial(t, guest))
-	assert.True(t, gl.Players[game.PostWest].Connected, "старый сокет отключил хозяина")
+	assert.True(t, gl.Players[posts.PostWest].Connected, "старый сокет отключил хозяина")
 	waitLobby(t, second, eastConnected)
 }
 
@@ -576,7 +578,7 @@ func TestWS_AbruptDisconnectAndReconnect(t *testing.T) {
 
 	require.NoError(t, gc.CloseNow())
 
-	offline := readLobby(t, hc).Players[game.PostEast]
+	offline := readLobby(t, hc).Players[posts.PostEast]
 	require.NotNil(t, offline)
 	assert.False(t, offline.Connected)
 
@@ -599,7 +601,7 @@ func TestWS_GracefulGuestDisconnectFreesPost(t *testing.T) {
 
 	require.NoError(t, gc.Close(websocket.StatusNormalClosure, "bye"))
 
-	require.Nil(t, readLobby(t, hc).Players[game.PostEast])
+	require.Nil(t, readLobby(t, hc).Players[posts.PostEast])
 	rec := doRequest(e.handler, upgradeRequest(t, wsPath(guest.ChannelID, guest.Token), allowedOrigin))
 	checkError(t, rec, http.StatusUnauthorized)
 	e.join(t, host.Code)
@@ -720,7 +722,7 @@ func TestWS_ReconnectGetsBriefingSnapshot(t *testing.T) {
 	require.NoError(t, json.Unmarshal(readRaw(t, reconnected), &message))
 	assert.Equal(t, "game", message.Type)
 	assert.Equal(t, game.PhaseBriefing, message.Snapshot.Phase)
-	assert.Equal(t, game.StartEnergy[game.PostWest], message.Snapshot.Energy)
+	assert.Equal(t, game.StartEnergy[posts.PostWest], message.Snapshot.Energy)
 	assert.Len(t, message.Snapshot.Visibility, grid.Cols*grid.Rows)
 }
 
@@ -742,7 +744,7 @@ func TestWS_ShiftCommandsReachGame(t *testing.T) {
 		return s.Phase == game.PhaseDay && s.DaySecondsRemaining < game.FirstDaySeconds
 	})
 	assert.Positive(t, day.DaySecondsRemaining)
-	assert.Equal(t, game.StartEnergy[game.PostWest], day.Energy)
+	assert.Equal(t, game.StartEnergy[posts.PostWest], day.Energy)
 
 	writeText(t, c, `{"type":"command","command":{"kind":"start_night"}}`)
 	night := readShiftSnapshot(t, c, func(s shiftSnapshot) bool {

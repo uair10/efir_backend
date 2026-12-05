@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // pingsLife - сколько живет метка на карте.
@@ -13,7 +13,7 @@ const pingsLife = 6 * time.Second
 // Ping - метка на карте.
 type Ping struct {
 	X, Y  float64
-	From  game.Post
+	From  posts.Post
 	Until time.Duration
 }
 
@@ -23,7 +23,7 @@ const squarePingLife = 8 * time.Second
 // SquarePing - подсветка квадрата на карте.
 type SquarePing struct {
 	Square string
-	From   game.Post
+	From   posts.Post
 	Until  time.Duration
 }
 

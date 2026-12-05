@@ -41,12 +41,12 @@
     "barricades": [],
     "gateIntel": {
       "E": {
-        "lost": true
+        "drone_lost": true
       },
       "W": {
-        "lost": false,
-        "estimate": 0,
-        "main": false
+        "drone_lost": false,
+        "estimate_enemies": 0,
+        "main_attack": false
       }
     },
     "drones": [],

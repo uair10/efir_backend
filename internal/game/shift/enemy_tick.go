@@ -8,6 +8,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // stepEnemy тратит остаток шага на движение или атаку после достижения центра клетки.
@@ -95,7 +96,7 @@ func (shift *Shift) announceRelayTarget(enemy *enemies.Enemy, relay *buildings.B
 	if !shift.firstNightMessage(fmt.Sprintf("rt%d:%d", enemy.ID, relay.Cell())) {
 		return
 	}
-	owner, mate := relay.Post, game.OtherPost(relay.Post)
+	owner, mate := relay.Post, posts.OtherPost(relay.Post)
 	square := grid.SquareName(relay.X, relay.Y)
 	shift.queueRadioMessage(game.RadioSystem, fmt.Sprintf("Ревун идёт на ретранслятор в %s!", square), 0,
 		RadioOpts{Receiver: &owner, Level: game.LogLevelAlert})

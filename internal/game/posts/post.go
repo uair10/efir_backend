@@ -19,3 +19,20 @@ func (p ID) IsValid() bool {
 	}
 	return false
 }
+
+// Post - пост участника в игровом контракте.
+type Post = ID
+
+// Посты канала.
+const (
+	PostWest = West
+	PostEast = East
+)
+
+// OtherPost - противоположный пост.
+func OtherPost(p Post) Post {
+	if p == PostWest {
+		return PostEast
+	}
+	return PostWest
+}

@@ -1,11 +1,13 @@
 package game
 
+import "github.com/uair10/efir_backend/internal/game/posts"
+
 // StartEnergy - стартовая энергия по постам.
 //
 //nolint:gochecknoglobals,mnd // таблица баланса с числами из эталона
-var StartEnergy = map[Post]int{
-	PostWest: 70,
-	PostEast: 40,
+var StartEnergy = map[posts.Post]int{
+	posts.PostWest: 70,
+	posts.PostEast: 40,
 }
 
 // Стоимость действий и награды в единицах энергии.

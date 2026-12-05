@@ -22,6 +22,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	posts2 "github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 )
 
@@ -138,12 +140,12 @@ func TestLobby_EveryChangeBroadcastsToBoth(t *testing.T) {
 			gl := lobbies(t, drain(p.guestSock))
 			require.Len(t, hl, 1, "хозяин: одно лобби на изменение (%v)", cmd)
 			require.Len(t, gl, 1, "гость: одно лобби на изменение (%v)", cmd)
-			assert.Equal(t, game.PostWest, hl[0].You)
-			assert.Equal(t, game.PostEast, gl[0].You)
+			assert.Equal(t, posts2.PostWest, hl[0].You)
+			assert.Equal(t, posts2.PostEast, gl[0].You)
 			assert.Equal(t, hl[0].Players, gl[0].Players, "посты оба видят одинаково")
 		}
 
-		guest, ok := p.ch.Player(game.PostEast)
+		guest, ok := p.ch.Player(posts2.PostEast)
 		require.True(t, ok)
 		assert.Equal(t, Callsign("Сокол"), guest.Callsign)
 	})
@@ -192,7 +194,7 @@ func TestLobby_SetCallsign_OwnIsNotTaken(t *testing.T) {
 
 		send(p.hostConn, game.SetCallsign{Callsign: "Первый"})
 
-		assert.Equal(t, CallsignFirst, lastLobby(t, p.hostSock).Players[game.PostWest].Callsign)
+		assert.Equal(t, CallsignFirst, lastLobby(t, p.hostSock).Players[posts2.PostWest].Callsign)
 	})
 }
 
@@ -229,7 +231,7 @@ func TestLobby_SetCallsign_LockedWhileReady(t *testing.T) {
 		send(p.hostConn, game.SetReady{Ready: false})
 		drain(p.hostSock)
 		send(p.hostConn, game.SetCallsign{Callsign: "Заря"})
-		assert.Equal(t, Callsign("Заря"), lastLobby(t, p.hostSock).Players[game.PostWest].Callsign)
+		assert.Equal(t, Callsign("Заря"), lastLobby(t, p.hostSock).Players[posts2.PostWest].Callsign)
 	})
 }
 
@@ -250,14 +252,14 @@ func TestLobby_SetReady_PartnerMissing(t *testing.T) {
 
 		// "Не готов" в одиночестве - не ошибка.
 		send(conn, game.SetReady{Ready: false})
-		assert.False(t, lastLobby(t, sock).Players[game.PostWest].Ready)
+		assert.False(t, lastLobby(t, sock).Players[posts2.PostWest].Ready)
 
 		// Гость пришёл - теперь можно.
 		_, err = ch.Join(t.Context())
 		require.NoError(t, err)
 		drain(sock)
 		send(conn, game.SetReady{Ready: true})
-		assert.True(t, lastLobby(t, sock).Players[game.PostWest].Ready)
+		assert.True(t, lastLobby(t, sock).Players[posts2.PostWest].Ready)
 	})
 }
 
@@ -363,7 +365,7 @@ func TestLobby_CountdownCancelledByDisconnect(t *testing.T) {
 		l := lastLobby(t, p.hostSock)
 		assert.Equal(t, game.PhaseLobby, l.Phase)
 		assert.Nil(t, l.Countdown)
-		assert.True(t, l.Players[game.PostEast].Ready, "готовность за гостем остаётся")
+		assert.True(t, l.Players[posts2.PostEast].Ready, "готовность за гостем остаётся")
 
 		advance(10 * time.Second)
 		assert.Empty(t, drain(p.hostSock))
@@ -419,7 +421,7 @@ func TestLobby_ShiftIsFinal(t *testing.T) {
 		send(p.hostConn, game.SetCallsign{Callsign: "Заря"})
 		assert.Empty(t, drain(p.hostSock), "команды лобби в смене молча игнорируются")
 
-		host, ok := p.ch.Player(game.PostWest)
+		host, ok := p.ch.Player(posts2.PostWest)
 		require.True(t, ok)
 		assert.True(t, host.Ready)
 		assert.Equal(t, CallsignFirst, host.Callsign)
@@ -442,7 +444,7 @@ func TestLobby_ReplacedConnectionCommandsIgnored(t *testing.T) {
 		send(p.hostConn, game.SetCallsign{Callsign: "Заря"})
 		assert.Empty(t, drain(p.guestSock))
 
-		host, ok := p.ch.Player(game.PostWest)
+		host, ok := p.ch.Player(posts2.PostWest)
 		require.True(t, ok)
 		assert.Equal(t, CallsignFirst, host.Callsign)
 	})

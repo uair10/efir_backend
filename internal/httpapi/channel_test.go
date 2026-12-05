@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/uair10/efir_backend/internal/game/posts"
+
 	"github.com/uair10/efir_backend/internal/game"
 
 	"github.com/uair10/efir_backend/internal/channel"
@@ -95,7 +97,7 @@ func TestCreateChannel_OK(t *testing.T) {
 			require.NoError(t, err)
 			post, ok := ch.PostOf(tok)
 			require.True(t, ok, "токен из ответа не опознан каналом")
-			assert.Equal(t, game.PostWest, post)
+			assert.Equal(t, posts.PostWest, post)
 		})
 	}
 }
@@ -174,7 +176,7 @@ func TestJoinChannel_OK(t *testing.T) {
 	require.NoError(t, err)
 	post, ok := ch.PostOf(tok)
 	require.True(t, ok)
-	assert.Equal(t, game.PostEast, post)
+	assert.Equal(t, posts.PostEast, post)
 }
 
 // BR-2.2, BR-2.3: статусы входа по коду.
