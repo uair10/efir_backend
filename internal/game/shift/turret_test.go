@@ -13,6 +13,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
+	"github.com/uair10/efir_backend/internal/game/grid"
 )
 
 func TestNightTurretPrioritizesPathToCore(t *testing.T) {
@@ -82,11 +83,17 @@ func TestNightTurretKillLastRevunLeavesTwentySecondsOfNoise(t *testing.T) {
 	assert.Equal(t, 1, s.stats.Kills[posts.PostWest])
 	assert.Zero(t, s.stats.Kills[posts.PostEast])
 	assert.Contains(t, update.Events, game.RadioEvent{From: game.RadioSystem, Text: "Ревун уничтожен. Вой стих."})
+	square := grid.SquareName(turret.X, turret.Y)
+	line := " " + square + " › ревун " + enemies.Specs[enemies.Revun].DestroyedText + "."
+	ownLog := game.LogEvent{Night: 1, Time: game.GameTime(combatStep.Seconds()), Text: "Турель" + line, Level: game.LogLevelInfo}
+	mateLog := ownLog
+	mateLog.Text = "Турель нап." + line
 	assert.Equal(t, []game.Event{
 		game.ShotEvent{X1: 8.5, Y1: 5.5, X2: 6.5, Y2: 5.5, Post: posts.PostWest},
 		game.SoundEvent{Name: game.SoundShot, X: &turret.X, Mine: true},
+		ownLog,
 	}, update.PostEvents[posts.PostWest])
-	assert.Empty(t, update.PostEvents[posts.PostEast])
+	assert.Equal(t, []game.Event{mateLog}, update.PostEvents[posts.PostEast])
 
 	s.Tick(5*time.Second - time.Nanosecond)
 	view := s.Snapshot(posts.PostWest)

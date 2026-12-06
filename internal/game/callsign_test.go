@@ -11,13 +11,13 @@ func TestCallsigns_Order(t *testing.T) {
 	t.Parallel()
 
 	want := []Callsign{"Первый", "Второй", "Заря", "Гранит", "Сокол", "Факел", "Гроза", "Тайга"}
-	assert.Equal(t, want, callsigns[:])
+	assert.Equal(t, want, Callsigns[:])
 }
 
 func TestParseCallsign(t *testing.T) {
 	t.Parallel()
 
-	for _, c := range callsigns {
+	for _, c := range Callsigns {
 		got, ok := ParseCallsign(string(c))
 		assert.True(t, ok, c)
 		assert.Equal(t, c, got)
@@ -61,7 +61,7 @@ func TestFirstFreeCallsign(t *testing.T) {
 func TestFirstFreeCallsign_AllTaken(t *testing.T) {
 	t.Parallel()
 
-	got, ok := FirstFreeCallsign(callsigns[:]...)
+	got, ok := FirstFreeCallsign(Callsigns[:]...)
 	assert.False(t, ok)
 	assert.Empty(t, got)
 }

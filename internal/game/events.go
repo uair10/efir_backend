@@ -124,7 +124,7 @@ type RadioEvent struct {
 	From    RadioFrom
 	Text    string // TODO Текста вынести в отдельный модуль
 	Level   LogLevel
-	Garbled bool
+	Garbled bool // Событие искажено шумом в эфире
 }
 
 func (RadioEvent) isEvent() {}

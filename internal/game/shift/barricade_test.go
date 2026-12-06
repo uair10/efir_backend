@@ -26,10 +26,13 @@ func TestBarricadePlacementAndRelocation(t *testing.T) {
 	want := game.BarricadeView{Gate: grid.GateE, Owner: posts.PostWest, HP: game.BarricadeHP, MaxHP: game.BarricadeHP}
 	assert.Equal(t, []game.BarricadeView{want}, before.Barricades)
 	assert.Equal(t, before.Barricades, s.Snapshot(posts.PostEast).Barricades)
-	require.Len(t, update.PostEvents[posts.PostEast], 1)
-	radio, ok := update.PostEvents[posts.PostEast][0].(game.RadioEvent)
+	eastEvents := update.PostEvents[posts.PostEast]
+	require.Len(t, eastEvents, 2)
+	radio, ok := eastEvents[0].(game.RadioEvent)
 	require.True(t, ok)
+	assert.Equal(t, game.RadioSystem, radio.From)
 	assert.Contains(t, radio.Text, "закрыл ваши ворота В.")
+	assert.Equal(t, game.LogEvent{Night: 1, Time: "день", Text: radio.Text, Level: game.LogLevelInfo}, eastEvents[1])
 	assert.Empty(t, update.PostEvents[posts.PostWest])
 
 	update = applyShiftCommand(t, s, posts.PostWest, place)

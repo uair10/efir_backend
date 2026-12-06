@@ -202,10 +202,10 @@ func (shift *Shift) ReconnectExpired(post posts.Post) Update {
 		return Update{LobbyChanged: true}
 	}
 	shift.paused = true
-	return Update{
-		SnapshotChanged: true,
-		Events:          []game.Event{game.RadioEvent{From: game.RadioSystem, Text: "Напарник пропал из эфира"}},
-	}
+	update := Update{SnapshotChanged: true}
+	shift.queueRadioMessage(game.RadioSystem, "Напарник пропал из эфира", 0, RadioOpts{})
+	shift.appendRadio(&update)
+	return update
 }
 
 // Apply проверяет команду от человека на посту и применяет правила текущей фазы.

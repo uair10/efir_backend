@@ -45,9 +45,10 @@ func (shift *Shift) placeMapMarker(from posts.Post, x, y float64) Update {
 		return update
 	}
 
+	const cellCenterOffset = 0.5
 	shift.pings = append(shift.pings, Ping{
-		X:     x,
-		Y:     y,
+		X:     x + cellCenterOffset,
+		Y:     y + cellCenterOffset,
 		From:  from,
 		Until: shift.gameTime + pingsLife,
 	})
