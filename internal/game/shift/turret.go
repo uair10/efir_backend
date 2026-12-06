@@ -12,6 +12,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // stepTurrets продвигает перезарядку и стреляет в порядке клеток карты.
@@ -91,5 +92,11 @@ func (shift *Shift) recordTurretKill(turret *buildings.Building, target *enemies
 		shift.queueRadioMessage(game.RadioSystem, "Ревун уничтожен. Вой стих.", 0, RadioOpts{NoLog: true})
 		shift.updateFon(shift.liveRevuns())
 	}
-	shift.nightLog(update, fmt.Sprintf("Турель %s › %s %s.", square, strings.ToLower(spec.Name), spec.DestroyedText), level)
+	shift.nightLogForPlayers(update, level, func(viewer posts.Post) string {
+		name := "Турель"
+		if turret.Post != viewer {
+			name += " нап."
+		}
+		return fmt.Sprintf("%s %s › %s %s.", name, square, strings.ToLower(spec.Name), spec.DestroyedText)
+	})
 }

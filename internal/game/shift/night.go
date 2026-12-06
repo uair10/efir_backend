@@ -6,6 +6,7 @@ import (
 
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/enemies"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 const (
@@ -115,4 +116,16 @@ func (shift *Shift) nightLog(update *Update, text string, level game.LogLevel) {
 	update.Events = append(update.Events, game.LogEvent{
 		Night: shift.nightNumber, Time: shift.timeLabel(), Text: text, Level: level,
 	})
+}
+
+// nightLogForPlayers формирует отдельную запись журнала для каждого игрока.
+func (shift *Shift) nightLogForPlayers(update *Update, level game.LogLevel, text func(posts.Post) string) {
+	for post, participant := range shift.participants {
+		if participant.Bot {
+			continue
+		}
+		update.addPostEvents(post, game.LogEvent{
+			Night: shift.nightNumber, Time: shift.timeLabel(), Text: text(post), Level: level,
+		})
+	}
 }

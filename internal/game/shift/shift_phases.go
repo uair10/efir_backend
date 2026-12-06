@@ -26,7 +26,7 @@ func (shift *Shift) completeBriefing(from posts.Post) Update {
 		shift.phase = game.PhaseDay
 		shift.planNight()
 		shift.briefed = nil
-		update.Events = []game.Event{game.RadioEvent{From: game.RadioSystem, Text: "Терминал ПТ-7 запущен. Связь на канале установлена."}}
+		shift.queueRadioMessage(game.RadioSystem, "Терминал ПТ-7 запущен. Связь на канале установлена.", 0, RadioOpts{})
 	}
 	return update
 }
@@ -86,13 +86,11 @@ func (shift *Shift) earlyBonus() int {
 // startNight обслуживает оба способа перехода в ночь. Бонус вычисляется
 // до сброса таймера и начисляется только игрокам-людям.
 func (shift *Shift) startNight(automatic bool) Update {
-	const maxStartEvents = 3
 	update := Update{SnapshotChanged: true}
 	shift.finishScoutDrones(&update)
-	events := make([]game.Event, 0, maxStartEvents)
 	if automatic {
-		events = append(events, game.SoundEvent{Name: game.SoundCountFinal},
-			game.RadioEvent{From: game.RadioSystem, Text: "Время вышло. Бункер переведён в ночной режим."})
+		update.Events = append(update.Events, game.SoundEvent{Name: game.SoundCountFinal})
+		shift.queueRadioMessage(game.RadioSystem, "Время вышло. Бункер переведён в ночной режим.", 0, RadioOpts{})
 	} else {
 		bonus := shift.earlyBonus()
 		for post, p := range shift.participants {
@@ -100,9 +98,9 @@ func (shift *Shift) startNight(automatic bool) Update {
 				shift.energy[post] += bonus
 			}
 		}
-		events = append(events, game.RadioEvent{From: game.RadioSystem, Text: fmt.Sprintf(
+		shift.queueRadioMessage(game.RadioSystem, fmt.Sprintf(
 			"Ночь раньше срока: некритичные системы бункера отключены досрочно, в ядро ушло +%d ⚡.", bonus,
-		)})
+		), 0, RadioOpts{})
 	}
 	shift.phase = game.PhaseNight
 	shift.dayRemaining = 0
@@ -113,10 +111,9 @@ func (shift *Shift) startNight(automatic bool) Update {
 	for _, building := range shift.buildings {
 		building.NightKills = 0
 	}
-	events = append(events, game.RadioEvent{From: game.RadioSystem, Text: fmt.Sprintf(
+	shift.queueRadioMessage(game.RadioSystem, fmt.Sprintf(
 		"Ночь %d, 22:00. До рассвета семь часов. Отметок в эфире: %d.", shift.nightNumber, len(shift.pendingSpawns),
-	)})
-	update.Events = append(update.Events, events...)
+	), 0, RadioOpts{})
 	return update
 }
 
@@ -164,12 +161,13 @@ func (shift *Shift) Report(viewer posts.Post) (game.ReportEvent, bool) {
 		if viewer == posts.PostWest {
 			next = fmt.Sprintf("[ ДЕНЬ %d ]", shift.nightNumber+1)
 		}
-		return game.ReportEvent{Title: fmt.Sprintf("СВОДКА · НОЧЬ %d", shift.nightNumber), Next: next}, true
+		return game.ReportEvent{Title: fmt.Sprintf("СВОДКА · НОЧЬ %d", shift.nightNumber), Rows: shift.reportRows(viewer), Next: next}, true
 	case game.PhaseEnd:
 		if shift.coreHP == 0 {
 			return game.ReportEvent{
 				Title: "МАЯК ПОГАС",
 				Text:  fmt.Sprintf("Ядро погасло на ночи %d в %s. Колонна прошла мимо.", shift.nightNumber, game.GameTime(shift.nightElapsed.Seconds())),
+				Rows:  shift.reportRows(viewer),
 				Next:  "[ НОВАЯ СМЕНА ]",
 				Final: true,
 			}, true
@@ -177,6 +175,7 @@ func (shift *Shift) Report(viewer posts.Post) (game.ReportEvent, bool) {
 		return game.ReportEvent{
 			Title: "КОЛОННА ВЫШЛА НА МАЯК",
 			Text:  fmt.Sprintf("Семь ночей позади. Колонна видит маяк, эвакуация началась. Ядро: %d%%.", int(math.Ceil(shift.coreHP))),
+			Rows:  shift.reportRows(viewer),
 			Next:  "[ НОВАЯ СМЕНА ]",
 			Final: true,
 		}, true

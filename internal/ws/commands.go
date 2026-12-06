@@ -10,6 +10,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 	"github.com/uair10/efir_backend/internal/infrastructure/logging"
 )
 
@@ -208,5 +209,7 @@ type setPausedJSON struct {
 }
 
 type voiceJSON struct {
-	Seconds int `json:"seconds"`
+	Seconds float64    `json:"seconds"`
+	From    posts.Post `json:"from"`
+	Garbled bool       `json:"garbled"`
 }

@@ -235,3 +235,41 @@ func TestNightClockExpiresDayMarker(t *testing.T) {
 	assert.Equal(t, before+pingsLife, s.gameTime)
 	assert.Empty(t, s.Snapshot(posts.PostWest).Pings)
 }
+
+func TestNightBuildingLossUsesRecipientPerspective(t *testing.T) {
+	t.Parallel()
+	s := startBuildingTestShift(t, game.ModeCoop)
+	applyShiftCommand(t, s, posts.PostWest, game.StartNight{})
+	s.pendingSpawns = nil
+	target := s.addBuilding(posts.PostEast, buildings.Turret, 12, 9)
+	cell := grid.Cell{X: target.X, Y: target.Y}
+	s.enemies = []*enemies.Enemy{
+		{Type: enemies.Naryv, X: 11.5, Y: 9.5, Destination: &cell, Gate: grid.GateW},
+	}
+
+	update := s.Tick(combatStep)
+	assert.Contains(t, update.Events, game.BuildingLostEvent{Building: *target})
+	assert.Zero(t, logsContaining(update.Events, "Потеряна постройка"))
+
+	square := grid.SquareName(cell.X, cell.Y)
+	for viewer, name := range map[posts.Post]string{
+		posts.PostWest: "Турель напарника",
+		posts.PostEast: "Турель",
+	} {
+		assert.Contains(t, update.PostEvents[viewer], game.LogEvent{
+			Night: 1, Time: game.GameTime(combatStep.Seconds()),
+			Text: "Потеряна постройка: " + name + ", " + square + ".", Level: game.LogLevelAlert,
+		})
+	}
+
+	s.stats.Kills[posts.PostEast] = 3
+	s.Tick(nightDuration)
+	for viewer, kills := range map[posts.Post]string{
+		posts.PostWest: "вы 0 · напарник 3",
+		posts.PostEast: "вы 3 · напарник 0",
+	} {
+		report, ok := s.Report(viewer)
+		require.True(t, ok)
+		assert.Contains(t, report.Rows, game.ReportRow{Label: "Уничтожено", Value: kills})
+	}
+}

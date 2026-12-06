@@ -35,7 +35,10 @@ func TestShift_CoopBriefingAndEarlyNight(t *testing.T) {
 
 	assert.Empty(t, s.Tick(time.Hour))
 	assert.Equal(t, view, s.Snapshot(posts.PostEast))
-	applyShiftCommand(t, s, posts.PostEast, game.CompleteBriefing{})
+	briefing := applyShiftCommand(t, s, posts.PostEast, game.CompleteBriefing{})
+	const terminalStarted = "Терминал ПТ-7 запущен. Связь на канале установлена."
+	assert.Contains(t, briefing.Events, game.RadioEvent{From: game.RadioSystem, Text: terminalStarted})
+	assert.Contains(t, briefing.Events, game.LogEvent{Night: 1, Time: "день", Text: terminalStarted, Level: game.LogLevelInfo})
 	s.Tick(12*time.Second + 500*time.Millisecond)
 	day := s.Snapshot(posts.PostWest)
 	assert.Equal(t, game.PhaseDay, day.Phase)
@@ -79,9 +82,11 @@ func TestShift_SoloManualAndAutomaticNight(t *testing.T) {
 				s.Tick(game.FirstDaySeconds*time.Second - time.Millisecond)
 				require.Equal(t, game.PhaseDay, s.Phase())
 				events := s.Tick(time.Millisecond).Events
-				require.Len(t, events, 3)
+				require.Len(t, events, 5)
+				const nightStarted = "Время вышло. Бункер переведён в ночной режим."
 				assert.Equal(t, game.SoundEvent{Name: game.SoundCountFinal}, events[0])
-				assert.Equal(t, game.RadioEvent{From: game.RadioSystem, Text: "Время вышло. Бункер переведён в ночной режим."}, events[1])
+				assert.Equal(t, game.RadioEvent{From: game.RadioSystem, Text: nightStarted}, events[1])
+				assert.Equal(t, game.LogEvent{Night: 1, Time: "22:00", Text: nightStarted, Level: game.LogLevelInfo}, events[2])
 			} else {
 				applyShiftCommand(t, s, posts.PostWest, game.StartNight{})
 			}
@@ -163,7 +168,7 @@ func TestShift_DawnAndVictory(t *testing.T) {
 		assert.False(t, event.Final)
 		assert.Equal(t, fmt.Sprintf("СВОДКА · НОЧЬ %d", nightNumber), event.Title)
 		assert.Equal(t, fmt.Sprintf("[ ДЕНЬ %d ]", nightNumber+1), event.Next)
-		assert.Empty(t, event.Rows)
+		assert.Len(t, event.Rows, 8)
 		assert.True(t, applyShiftCommand(t, s, posts.PostWest, game.StartNextDay{}).SnapshotChanged)
 	}
 }

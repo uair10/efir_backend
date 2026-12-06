@@ -11,10 +11,10 @@ const (
 	CallsignSecond Callsign = "Второй"
 )
 
-// callsigns - все допустимые позывные в порядке выдачи.
+// Callsigns - все допустимые позывные в порядке выдачи.
 //
 //nolint:gochecknoglobals // справочник только для чтения
-var callsigns = [...]Callsign{
+var Callsigns = [...]Callsign{
 	CallsignFirst,
 	CallsignSecond,
 	"Заря",
@@ -31,7 +31,7 @@ func (c Callsign) String() string { return string(c) }
 // ParseCallsign проверяет, что s - один из допустимых позывных.
 // При ok == false возвращает пустой позывной.
 func ParseCallsign(s string) (Callsign, bool) {
-	for _, c := range callsigns {
+	for _, c := range Callsigns {
 		if string(c) == s {
 			return c, true
 		}
@@ -42,7 +42,7 @@ func ParseCallsign(s string) (Callsign, bool) {
 // FirstFreeCallsign возвращает первый позывной из списка, которого нет в taken.
 // ok == false - свободных не осталось.
 func FirstFreeCallsign(taken ...Callsign) (Callsign, bool) {
-	for _, c := range callsigns {
+	for _, c := range Callsigns {
 		if !slices.Contains(taken, c) {
 			return c, true
 		}

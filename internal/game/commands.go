@@ -3,6 +3,7 @@ package game
 import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // Command - команда игрока на любом этапе смены.
@@ -125,7 +126,9 @@ func (StartNextDay) isCommand() {}
 
 // Voice - голосовое сообщение ушло в эфир (секунды).
 type Voice struct {
-	Seconds int
+	Seconds float64
+	From    posts.Post
+	Garbled bool
 }
 
 func (Voice) isCommand() {}

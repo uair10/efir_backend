@@ -9,6 +9,7 @@ import (
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/enemies"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 const (
@@ -74,7 +75,7 @@ func (shift *Shift) damageBuilding(building *buildings.Building, damage float64,
 	}
 }
 
-// destroyBuilding освобождает клетку и сохраняет запись для ночной сводки.
+// destroyBuilding освобождает клетку, учитывает потерю в сводке и пишет в журнал каждого игрока.
 func (shift *Shift) destroyBuilding(building *buildings.Building, update *Update) {
 	shift.removeBuilding(building)
 	square := grid.SquareName(building.X, building.Y)
@@ -83,7 +84,9 @@ func (shift *Shift) destroyBuilding(building *buildings.Building, update *Update
 		shift.stats.DeadTurrets = append(shift.stats.DeadTurrets, DeadTurret{Post: building.Post, Square: square, Kills: building.NightKills})
 	}
 	update.Events = append(update.Events, game.BuildingLostEvent{Building: *building}, game.SoundEvent{Name: game.SoundDestroyed, X: &building.X})
-	shift.nightLog(update, fmt.Sprintf("Потеряна постройка: %s, %s.", buildings.Specs[building.Type].Name, square), game.LogLevelAlert)
+	shift.nightLogForPlayers(update, game.LogLevelAlert, func(viewer posts.Post) string {
+		return fmt.Sprintf("Потеряна постройка: %s, %s.", buildingNameFor(building.Type, building.Post, viewer), square)
+	})
 }
 
 // enemyReachedCore фиксирует первое попадание мутанта в ядро.
