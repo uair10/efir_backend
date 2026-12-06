@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -13,7 +14,49 @@ import (
 	"github.com/uair10/efir_backend/internal/game"
 	"github.com/uair10/efir_backend/internal/game/buildings"
 	"github.com/uair10/efir_backend/internal/game/grid"
+	"github.com/uair10/efir_backend/internal/game/shift"
 )
+
+func BenchmarkNightSnapshot(b *testing.B) {
+	const viewer = posts.PostWest
+	s := shift.NewWithRandom(game.ModeSolo, func() float64 { return 0.2 })
+	s.SetConnected(viewer, true)
+	for _, cmd := range []game.Command{
+		game.SetReady{Ready: true},
+		game.CompleteBriefing{},
+		game.StartNight{},
+	} {
+		_, err := s.Apply(viewer, cmd)
+		require.NoError(b, err)
+	}
+
+	// Готовим один ночной кадр с живыми мутантами вне замера.
+	snapshot := s.Snapshot(viewer)
+	for range game.NightSeconds {
+		if snapshot.Phase != game.PhaseNight || len(snapshot.Enemies) > 0 {
+			break
+		}
+		s.Tick(time.Second)
+		snapshot = s.Snapshot(viewer)
+	}
+	require.Equal(b, game.PhaseNight, snapshot.Phase)
+	require.NotEmpty(b, snapshot.Enemies)
+
+	b.Run("assemble", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			s.Snapshot(viewer)
+		}
+	})
+	b.Run("encode", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := marshalPayload(snapshot); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
 
 func TestMarshalShiftSnapshot(t *testing.T) {
 	t.Parallel()
