@@ -66,6 +66,15 @@ func (update *Update) addPostEvents(post posts.Post, events ...game.Event) {
 	update.PostEvents[post] = append(update.PostEvents[post], events...)
 }
 
+// merge combines simulation updates from consecutive steps. Bot actions have no command sender.
+func (update *Update) merge(other Update) {
+	update.SnapshotChanged = update.SnapshotChanged || other.SnapshotChanged
+	update.Events = append(update.Events, other.Events...)
+	for post, events := range other.PostEvents {
+		update.addPostEvents(post, events...)
+	}
+}
+
 // Shift хранит правила и состояние одного экземпляра игры с момента создания лобби.
 // Владелец вызывает методы последовательно и передаёт прошедшее время в Tick.
 type Shift struct {
@@ -224,7 +233,7 @@ func (shift *Shift) Tick(dt time.Duration) Update {
 	if dt <= 0 || shift.paused {
 		return Update{}
 	}
-	if shift.phase != game.PhaseNight {
+	if shift.phase != game.PhaseNight && shift.phase != game.PhaseDay {
 		shift.advanceGameClock(dt)
 	}
 	var update Update
@@ -241,17 +250,14 @@ func (shift *Shift) Tick(dt time.Duration) Update {
 		}
 		return update
 	case game.PhaseDay:
-		shift.dayRemaining = max(0, shift.dayRemaining-dt)
-		if shift.dayRemaining == 0 {
-			update = shift.startNight(true)
-		} else {
-			update.SnapshotChanged = true
-			shift.tickScoutDrones(dt, &update)
-		}
+		update = shift.tickDay(dt)
 	case game.PhaseNight:
 		update = shift.tickNight(dt)
 	case game.PhaseReport:
 		update.SnapshotChanged = shift.fonUntil > shift.gameTime-dt && shift.fonUntil <= shift.gameTime
+		if shift.bot != nil {
+			shift.runBotActions(&update)
+		}
 	default:
 		return Update{}
 	}
@@ -280,16 +286,19 @@ func (shift *Shift) handleCommand(from posts.Post, cmd game.Command) (Update, er
 	if !ok {
 		return Update{}, ErrInvalidPlayer
 	}
-	return shift.dispatchCommand(from, p, cmd)
-}
-
-// dispatchCommand направляет команду уже проверенного участника к правилам смены.
-func (shift *Shift) dispatchCommand(from posts.Post, p Participant, cmd game.Command) (Update, error) {
 	switch cmd := cmd.(type) {
 	case game.SetCallsign:
 		return shift.setCallsign(from, p, cmd.Callsign)
 	case game.SetReady:
 		return shift.setReady(from, p, cmd.Ready)
+	default:
+		return shift.dispatchGameCommand(from, cmd)
+	}
+}
+
+// dispatchGameCommand направляет игровые команды уже проверенного участника.
+func (shift *Shift) dispatchGameCommand(from posts.Post, cmd game.Command) (Update, error) {
+	switch cmd := cmd.(type) {
 	case game.CompleteBriefing:
 		return shift.completeBriefing(from), nil
 	case game.StartNight:
@@ -314,7 +323,9 @@ func (shift *Shift) dispatchCommand(from posts.Post, p Participant, cmd game.Com
 		return shift.fulfillEnergyRequest(from, cmd.RequestID), nil
 	case game.ScoutGate:
 		return shift.scoutGate(from, cmd.Gate), nil
-	case game.RefuelDiesel, game.VoteOnRequest, game.Voice:
+	case game.RefuelDiesel:
+		return shift.refuelDiesel(from), nil
+	case game.SetCallsign, game.SetReady, game.VoteOnRequest, game.Voice:
 		return Update{}, ErrUnsupportedCommand
 	}
 	return Update{}, ErrUnsupportedCommand

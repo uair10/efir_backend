@@ -1,6 +1,6 @@
 module github.com/uair10/efir_backend
 
-go 1.27
+go 1.27.5
 
 tool (
 	golang.org/x/vuln/cmd/govulncheck

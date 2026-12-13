@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/uair10/efir_backend/internal/game/posts"
-
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/buildings"
+	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
 // TestShift_CoopBriefingAndEarlyNight проверяет инструктаж обоих игроков и досрочный старт ночи хостом.
@@ -92,10 +92,13 @@ func TestShift_SoloManualAndAutomaticNight(t *testing.T) {
 			}
 			night := s.Snapshot(posts.PostWest)
 			assert.Equal(t, game.PhaseNight, night.Phase)
-			assert.Equal(t, day.MateEnergy, night.MateEnergy)
 			if automatic {
+				// После вылета у бота меньше 40 энергии, поэтому он не укрепляет свой пост.
+				assert.Equal(t, day.MateEnergy-game.ScoutCost, night.MateEnergy)
 				assert.Equal(t, day.Energy, night.Energy)
 			} else {
+				// При немедленном отбое бот успевает укрепить пост, а бонус получает только игрок.
+				assert.Equal(t, day.MateEnergy-buildings.Specs[buildings.Turret].Cost, night.MateEnergy)
 				assert.Equal(t, day.Energy+day.EarlyBonus, night.Energy)
 			}
 		})

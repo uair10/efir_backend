@@ -6,6 +6,8 @@ import (
 	"unicode"
 
 	"github.com/uair10/efir_backend/internal/game"
+	"github.com/uair10/efir_backend/internal/game/buildings"
+	"github.com/uair10/efir_backend/internal/game/grid"
 	"github.com/uair10/efir_backend/internal/game/posts"
 )
 
@@ -14,6 +16,7 @@ type RadioOpts struct {
 	Level    game.LogLevel
 	Receiver *posts.Post // nil - всем
 	NoLog    bool
+	effects  radioEffects
 }
 
 // QueuedRadioMessage - реплика в эфире, ждущая своего времени.
@@ -24,6 +27,7 @@ type QueuedRadioMessage struct {
 	Level    game.LogLevel
 	Receiver *posts.Post // nil - всем
 	NoLog    bool
+	effects  radioEffects
 }
 
 // sayPost - реплика от имени поста (игрока).
@@ -46,6 +50,7 @@ func (shift *Shift) queueRadioMessage(from game.RadioFrom, text string, delay ti
 		Level:    opts.Level,
 		Receiver: opts.Receiver,
 		NoLog:    opts.NoLog,
+		effects:  opts.effects,
 	})
 }
 
@@ -84,6 +89,8 @@ func (shift *Shift) deliverRadioMessage(
 	text := msg.Text
 	if garbled {
 		text = shift.garbleMessage(msg.Text)
+	} else {
+		shift.applyRadioEffects(msg)
 	}
 
 	radioEv := game.RadioEvent{From: msg.From, Text: text}
@@ -135,7 +142,10 @@ func (shift *Shift) garbleMessage(text string) string {
 
 // appendRadio добавляет созревшие реплики к событиям той же команды или такта.
 func (shift *Shift) appendRadio(update *Update) {
+	pings, squares, requests := len(shift.pings), len(shift.squarePings), len(shift.energyRequests)
 	events, perPost := shift.flushRadio()
+	update.SnapshotChanged = update.SnapshotChanged || pings != len(shift.pings) ||
+		squares != len(shift.squarePings) || requests != len(shift.energyRequests)
 	update.Events = append(update.Events, events...)
 	if len(perPost) > 0 {
 		if update.PostEvents == nil {
@@ -183,4 +193,49 @@ func (shift *Shift) radioLogText(text string, from game.RadioFrom) string {
 	default:
 		return text
 	}
+}
+
+// radioEffects передаются вместе с докладом и применяются только при разборчивой доставке.
+type radioEffects struct {
+	pings  []grid.Vec2
+	square string
+	loss   *botLoss
+}
+
+type botLoss struct {
+	cell grid.Cell
+	kind buildings.Type
+}
+
+func (shift *Shift) applyRadioEffects(msg QueuedRadioMessage) {
+	effects := msg.effects
+	if shift.bot == nil {
+		return
+	}
+	post := shift.bot.post
+	for _, point := range effects.pings {
+		shift.pings = append(shift.pings, Ping{X: point.X, Y: point.Y, From: post, Until: shift.gameTime + pingsLife})
+	}
+	if effects.square != "" {
+		const botSquarePingLife = 10 * time.Second
+		shift.squarePings = append(shift.squarePings, SquarePing{Square: effects.square, From: post, Until: shift.gameTime + botSquarePingLife})
+	}
+	if effects.loss != nil && shift.buildingAt(effects.loss.cell.X, effects.loss.cell.Y) == nil {
+		shift.openBotEnergyRequest(*effects.loss)
+	}
+}
+
+// openBotEnergyRequest добавляет доставленную просьбу в снимок игрока
+// и сохраняет клетку для восстановления постройки после перевода.
+func (shift *Shift) openBotEnergyRequest(loss botLoss) {
+	bot := shift.bot
+	if bot.lossCells == nil {
+		bot.lossCells = make(map[int]grid.Cell)
+	}
+	bot.nextRequestID++
+	bot.lossCells[bot.nextRequestID] = loss.cell
+	shift.energyRequests = append(shift.energyRequests, game.EnergyRequest{
+		ID: bot.nextRequestID, From: bot.post, To: posts.OtherPost(bot.post),
+		Type: loss.kind, Cost: buildings.Specs[loss.kind].Cost,
+	})
 }

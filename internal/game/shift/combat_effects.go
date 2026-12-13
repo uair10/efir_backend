@@ -78,6 +78,9 @@ func (shift *Shift) damageBuilding(building *buildings.Building, damage float64,
 // destroyBuilding освобождает клетку, учитывает потерю в сводке и пишет в журнал каждого игрока.
 func (shift *Shift) destroyBuilding(building *buildings.Building, update *Update) {
 	shift.removeBuilding(building)
+	if shift.bot != nil {
+		shift.botOnLost(building)
+	}
 	square := grid.SquareName(building.X, building.Y)
 	shift.stats.Lost = append(shift.stats.Lost, LostBuilding{Type: building.Type, Post: building.Post, Square: square})
 	if building.Type == buildings.Turret {
