@@ -34,6 +34,12 @@ func (shift *Shift) tickNight(remaining time.Duration) Update {
 		shift.stepCombat(dt, &update)
 		if shift.coreHP > 0 && shift.nightElapsed < nightDuration {
 			shift.spawnDueEnemies(&update)
+			if shift.bot != nil {
+				shift.recomputeVision()
+				shift.runBotActions(&update)
+				shift.scanBotNight()
+				shift.appendRadio(&update)
+			}
 		}
 	}
 	if shift.coreHP < coreBefore {
@@ -59,6 +65,10 @@ func (shift *Shift) nextNightStep(remaining time.Duration) (dt, spent time.Durat
 	limit := nightDuration - shift.nightElapsed
 	if len(shift.enemies) != 0 {
 		limit = min(limit, combatStep)
+	}
+	if shift.bot != nil {
+		limit = shift.limitByBotTimers(limit)
+		limit = min(limit, shift.bot.nextScan-shift.gameTime)
 	}
 	speed := int64(1)
 	if shift.nightAccelerated() {

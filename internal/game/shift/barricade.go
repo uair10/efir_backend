@@ -60,6 +60,9 @@ func (shift *Shift) placeBarricade(post posts.Post, gate grid.GateID) Update {
 		shift.queueRadioMessage(game.RadioSystem, fmt.Sprintf("«%s» закрыл ваши ворота %s. Мутанты пойдут в обход через %s.",
 			shift.participants[post].Callsign, info.Name, strings.Join(names, " и ")), 0, RadioOpts{Receiver: &info.Post})
 	}
+	if shift.bot != nil && post != shift.bot.post {
+		shift.botOnBarricade(gate)
+	}
 	return update
 }
 

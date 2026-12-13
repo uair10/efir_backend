@@ -25,6 +25,7 @@ func (shift *Shift) completeBriefing(from posts.Post) Update {
 	if len(shift.briefed) == 2 || shift.mode == game.ModeSolo {
 		shift.phase = game.PhaseDay
 		shift.planNight()
+		shift.planBotDay()
 		shift.briefed = nil
 		shift.queueRadioMessage(game.RadioSystem, "Терминал ПТ-7 запущен. Связь на канале установлена.", 0, RadioOpts{})
 	}
@@ -59,6 +60,7 @@ func (shift *Shift) startNextDay(from posts.Post) Update {
 	shift.phase = game.PhaseDay
 	shift.planNight()
 	shift.dayRemaining = game.DayLen * time.Second
+	shift.planBotDay()
 	shift.nightElapsed = 0
 	return Update{SnapshotChanged: true}
 }
@@ -88,6 +90,11 @@ func (shift *Shift) earlyBonus() int {
 func (shift *Shift) startNight(automatic bool) Update {
 	update := Update{SnapshotChanged: true}
 	shift.finishScoutDrones(&update)
+	if shift.bot != nil {
+		shift.botDayBuild(&update)
+		shift.appendRadio(&update)
+		shift.startBotNight()
+	}
 	if automatic {
 		update.Events = append(update.Events, game.SoundEvent{Name: game.SoundCountFinal})
 		shift.queueRadioMessage(game.RadioSystem, "Время вышло. Бункер переведён в ночной режим.", 0, RadioOpts{})

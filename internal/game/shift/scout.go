@@ -143,7 +143,7 @@ func (shift *Shift) reportScoutDrone(drone scoutDrone, update *Update) {
 	enemiesAround := int(math.Round(float64(flow.enemiesAround) * intelligenceAccuracy))
 	description := describeGateFlow(flow, estimateEnemies, enemiesAround, uniqueEnemyNames(flow.spawns), intelligenceAccuracy)
 	if botOwnsDrone {
-		shift.bot.reportOwnDrone(gateID, description, main)
+		shift.botReportOwnDrone(gateID, description, main)
 		return
 	}
 
@@ -161,7 +161,7 @@ func (shift *Shift) reportScoutDrone(drone scoutDrone, update *Update) {
 		0, RadioOpts{Level: level, Receiver: &drone.sentBy})
 	update.addPostEvents(drone.sentBy, game.SoundEvent{Name: game.SoundData, Mine: true})
 	if shift.bot != nil {
-		shift.bot.onScoutReport(gateID, main)
+		shift.botOnScoutReport(gateID, main)
 	}
 }
 

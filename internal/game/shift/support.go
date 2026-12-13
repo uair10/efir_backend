@@ -42,6 +42,9 @@ func (shift *Shift) placeMapMarker(from posts.Post, x, y float64) Update {
 		return Update{}
 	}
 	if update, down := shift.requireDataChannel("метку"); down {
+		if shift.bot != nil {
+			shift.botSay("ш-ш… не вижу метку… повтори…", botReplyDelay, radioEffects{})
+		}
 		return update
 	}
 
@@ -53,7 +56,9 @@ func (shift *Shift) placeMapMarker(from posts.Post, x, y float64) Update {
 		Until: shift.gameTime + pingsLife,
 	})
 	shift.sayPost(from, fmt.Sprintf("Метка: %s.", grid.SquareName(int(x), int(y))), 0, RadioOpts{})
-	// shift.bot.OnPing(x, y) // TODO Будет реализовано в EFR-16
+	if shift.bot != nil {
+		shift.botOnPing(x, y)
+	}
 	return Update{SnapshotChanged: true}
 }
 
@@ -67,6 +72,9 @@ func (shift *Shift) requestSupport(from posts.Post, square string) Update {
 		return Update{}
 	}
 	if update, down := shift.requireDataChannel("просьбу о помощи"); down {
+		if shift.bot != nil {
+			shift.botSay("ш-ш… где?.. не слышу… повтори…", botReplyDelay, radioEffects{})
+		}
 		return update
 	}
 
@@ -76,7 +84,9 @@ func (shift *Shift) requestSupport(from posts.Post, square string) Update {
 		Until:  shift.gameTime + squarePingLife,
 	})
 	shift.sayPost(from, fmt.Sprintf("Нужна помощь в %s!", square), 0, RadioOpts{})
-	// shift.bot.OnHelp(square) // TODO Будет реализовано в EFR-16
+	if shift.bot != nil {
+		shift.botOnHelp(square)
+	}
 	return Update{SnapshotChanged: true}
 }
 
@@ -106,6 +116,11 @@ func (shift *Shift) fulfillEnergyRequest(from posts.Post, requestID int) Update 
 	shift.energy[req.From] += req.Cost
 	shift.energyRequests = slices.Delete(shift.energyRequests, idx, idx+1)
 	shift.sayPost(from, fmt.Sprintf("Отправил %d ⚡.", req.Cost), 0, RadioOpts{})
-	// shift.bot.OnGift(req) // TODO Будет реализовано в EFR-16
+	if shift.bot != nil && req.From == shift.bot.post {
+		if cell, ok := shift.bot.lossCells[req.ID]; ok {
+			delete(shift.bot.lossCells, req.ID)
+			shift.botOnGift(req, cell)
+		}
+	}
 	return Update{SnapshotChanged: true}
 }
